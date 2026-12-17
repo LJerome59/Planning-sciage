@@ -282,11 +282,16 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
       rows: (o.rows||[]).map(normalizeRow)
     };
   }
+  function intStr(v){
+    if(v==null) return "";
+    var s = String(v).replace(/[^0-9]/g,"");
+    return s==="" ? "" : String(parseInt(s,10));
+  }
   function normalizeRow(r){
     return {
       w: r.w==null?"":String(r.w),
       e: r.e==null?"":String(r.e),
-      l: r.l==null?"":String(r.l),
+      l: intStr(r.l),
       qty: r.qty==null?"":String(r.qty),
       sechoir: r.sechoir==="Oui"?"Oui":"Non",
       couches: r.couches==="2C"?"2C":"1C"
@@ -404,7 +409,10 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
   }
 
   function tdNum(k,i,v,step,label,cls){
-    return '<td class="'+cls+'"><input class="cell" type="number" min="0" step="'+step+'" data-i="'+i+'" data-k="'+k+'" value="'+esc(v)+'" aria-label="'+label+' ligne '+(i+1)+'"></td>';
+    var typ = (k==="l")
+      ? 'type="text" inputmode="numeric" pattern="[0-9]*"'
+      : 'type="number" min="0" step="'+step+'"';
+    return '<td class="'+cls+'"><input class="cell" '+typ+' data-i="'+i+'" data-k="'+k+'" value="'+esc(v)+'" aria-label="'+label+' ligne '+(i+1)+'"></td>';
   }
 
   $("tbody").addEventListener("input", function(e){
@@ -418,7 +426,13 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
       state.rows[i].couches = t.value==="2C"?"2C":"1C";
       render();
     } else {
-      state.rows[i][k] = t.value;
+      if(k==="l"){
+        var clean = t.value.replace(/[^0-9]/g,"");
+        if(clean !== t.value) t.value = clean;
+        state.rows[i].l = clean;
+      } else {
+        state.rows[i][k] = t.value;
+      }
       render(true);
     }
   });

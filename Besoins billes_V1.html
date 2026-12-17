@@ -24,6 +24,7 @@ h1{margin:0;font-size:1.35rem;letter-spacing:-.01em}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .panel h2{margin:0 0 12px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.filterbar{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
 .inp{display:flex;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding-left:9px}
 .inp:focus-within{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 30%,transparent)}
@@ -70,6 +71,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
 .total .k{font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .total .v{font:600 1.35rem var(--mono);margin-top:2px}
 .total .u{font-size:.75rem;color:var(--muted)}
+.filterbar{margin-bottom:6px;padding-bottom:6px}
 .rowbtns{display:flex;gap:6px}
 .mini{padding:5px 8px;font-size:.78rem}
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
@@ -171,9 +173,6 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
       <label>Trait de scie (mm)
         <span class="inp"><input id="kerf" type="number" min="0" step="0.5" value="3"></span>
       </label>
-      <label>Filtrer longueur
-        <span class="inp"><select id="lenFilter"><option value="">Toutes les longueurs</option></select></span>
-      </label>
       <div class="actions" style="margin-left:auto">
         <button id="importPlanning" type="button" class="pri">Importer depuis Planning V2</button>
         <button id="addRow" type="button">+ Ajouter un format</button>
@@ -181,7 +180,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
         <button id="reset" type="button" class="danger">Réinitialiser</button>
       </div>
     </div>
-    <p class="note" style="margin-top:10px">L’import lit directement les données enregistrées du fichier <strong>Planning de sciage_V2.html</strong> (même navigateur). Les quantités importées correspondent au total des jours du planning. Le filtre longueur met à jour les totaux affichés.</p>
+    <p class="note" style="margin-top:10px">L’import lit directement les données enregistrées du fichier <strong>Planning de sciage_V2.html</strong> (même navigateur). Les quantités sont importées jour par jour ; les cellules contenant une annotation au lieu d’un nombre sont ignorées. Les filtres longueur et jour se trouvent dans le cadre « Formats / besoins » et mettent à jour les totaux affichés.</p>
     <div class="actions" style="margin-top:10px">
       <button id="exportData" type="button" class="pri">Exporter les données</button>
       <button id="importData" type="button">Importer un fichier</button>
@@ -194,6 +193,14 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
 
   <section class="panel">
     <h2>Formats / besoins</h2>
+    <div class="row filterbar">
+      <label>Filtrer longueur
+        <span class="inp"><select id="lenFilter"><option value="">Toutes les longueurs</option></select></span>
+      </label>
+      <label>Filtrer jour
+        <span class="inp"><select id="dayFilter"><option value="">Tous les jours</option></select></span>
+      </label>
+    </div>
     <div class="tablewrap">
       <table>
         <thead>
@@ -316,7 +323,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
       {day:"2026-11-10",w:80,e:18,l:2400,qty:200,sechoir:"Non",couches:"1C"}
     ];
   }
-  var state = load() || {diam:400,volige:18,kerf:3,lenFilter:"",rows:defaultRows()};
+  var state = load() || {diam:400,volige:18,kerf:3,lenFilter:"",dayFilter:"",rows:defaultRows()};
 
   function save(){
     try{ localStorage.setItem(SELF_KEY, JSON.stringify(state)); }catch(e){}
@@ -330,6 +337,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
       volige: num(o.volige),
       kerf: (o.kerf==null||o.kerf==="") ? 3 : num(o.kerf),
       lenFilter: o.lenFilter==null?"":String(o.lenFilter),
+      dayFilter: o.dayFilter==null?"":String(o.dayFilter),
       rows: (o.rows||[]).map(normalizeRow)
     };
   }
@@ -337,6 +345,14 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     if(v==null) return "";
     var s = String(v).replace(/[^0-9]/g,"");
     return s==="" ? "" : String(parseInt(s,10));
+  }
+  // Import : n’accepte que des nombres. Une annotation (texte) est ignorée.
+  function importNum(v){
+    var s=String(v==null?"":v).trim();
+    if(!s || /[^\d.,]/.test(s)) return "";
+    if(/^\d{1,3}(?:\.\d{3})+(?:[.,]\d+)?$/.test(s)) s=s.replace(/\./g,"");
+    if(/^\d+(?:[.,]\d+)?$/.test(s)) return s.replace(",",".");
+    return "";
   }
   function normalizeRow(r){
     return {
@@ -380,7 +396,29 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     if(prev && lengths.indexOf(prev)<0){ state.lenFilter=""; sel.value=""; }
   }
 
+  function updateDayFilter(){
+    var sel=$("dayFilter"), prev=state.dayFilter||"";
+    var days=planningDays(planningStart()).map(function(d){ return d.date; });
+    state.rows.forEach(function(r){
+      var k=String(r.day||"").trim();
+      if(k && days.indexOf(k)<0) days.push(k);
+    });
+    days.sort(function(a,b){ return a<b?-1:(a>b?1:0); });
+    var vals=[""].concat(days);
+    var none = state.rows.some(function(r){ return !String(r.day||"").trim(); });
+    if(none) vals.push("__none__");
+    sel.innerHTML = '<option value="">Tous les jours</option>' + days.map(function(k){
+      return '<option value="'+esc(k)+'"'+(prev===k?' selected':'')+'>'+esc(dayLabel(k))+'</option>';
+    }).join("") + (none ? '<option value="__none__"'+(prev==="__none__"?' selected':'')+'>Sans jour</option>' : "");
+    if(prev && vals.indexOf(prev)<0){ state.dayFilter=""; sel.value=""; }
+  }
+
   function rowMatchesFilter(r){
+    if(state.dayFilter){
+      if(state.dayFilter==="__none__"){
+        if(String(r.day||"").trim()) return false;
+      } else if(String(r.day||"").trim()!==state.dayFilter) return false;
+    }
     if(!state.lenFilter) return true;
     return String(r.l||"").trim() === String(state.lenFilter);
   }
@@ -401,6 +439,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     var aStart=null, aEnd=null;
     if(ae && ae.tagName==="INPUT"){ try{ aStart=ae.selectionStart; aEnd=ae.selectionEnd; }catch(e){} }
     updateLenFilter();
+    updateDayFilter();
     var pal=lengthPalette();
     renderLegend(pal);
     var tbody=$("tbody");
@@ -459,6 +498,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     $("status").className = "status" + (impossibleCount?" bad":"");
     var base = "Calcul basé sur Ø "+fmt0(num(state.diam))+" mm, volige "+fmt0(num(state.volige))+" mm, trait de scie "+fmt(num(state.kerf),1)+" mm. Une bille est sciée dans un seul format.";
     var filt = state.lenFilter ? " Filtre longueur : "+state.lenFilter+" mm (totaux filtrés)." : "";
+    if(state.dayFilter) filt += " Filtre jour : "+(state.dayFilter==="__none__"?"Sans jour":dayLabel(state.dayFilter))+" (totaux filtrés).";
     $("status").textContent = impossibleCount
       ? impossibleCount+" format(s) ne rentrent pas dans une bille de Ø "+fmt0(num(state.diam))+" mm (volige "+fmt0(num(state.volige))+" mm, trait "+fmt(num(state.kerf),1)+" mm)."+filt
       : base+filt;
@@ -530,6 +570,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     $(id).addEventListener("input", function(){ state[id]=num($(id).value); render(); });
   });
   $("lenFilter").addEventListener("change", function(){ state.lenFilter = $("lenFilter").value; render(); });
+  $("dayFilter").addEventListener("change", function(){ state.dayFilter = $("dayFilter").value; render(); });
 
   $("addRow").addEventListener("click", function(){
     state.rows.push({day:"",w:"",e:"",l:state.lenFilter||"",qty:"",sechoir:"Non",couches:"1C"});
@@ -539,7 +580,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
 
   $("reset").addEventListener("click", function(){
     if(!confirm("Réinitialiser les formats et paramètres ?")) return;
-    state = {diam:400,volige:18,kerf:3,lenFilter:"",rows:defaultRows()};
+    state = {diam:400,volige:18,kerf:3,lenFilter:"",dayFilter:"",rows:defaultRows()};
     syncInputs(); render();
   });
 
@@ -573,14 +614,18 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     if(p.billeD!=null) state.diam = num(p.billeD)||state.diam;
     if(p.billeV!=null) state.volige = num(p.billeV);
     var days=planningDays(p.start||planningStart());
-    var imported=[];
+    var imported=[], ignored=0;
     p.rows.forEach(function(r){
-      var w=r.w, e=r.e, l=r.l;
+      var w=importNum(r.w), e=importNum(r.e), l=importNum(r.l);
+      var badDim=[r.w,r.e,r.l].some(function(v){ return v!=null && String(v).trim()!=="" && importNum(v)===""; });
       var hasDim = num(w)>0 || num(e)>0 || num(l)>0;
+      if(badDim){ ignored++; return; }
       if(!hasDim) return;
       var dlist=r.days||[];
       days.forEach(function(d,j){
-        var raw=(dlist[j]&&dlist[j].v!=null)?String(dlist[j].v).replace(",",".").trim():"";
+        var cell=dlist[j]&&dlist[j].v;
+        var raw=importNum(cell);
+        if(cell!=null && String(cell).trim()!=="" && raw===""){ ignored++; return; }
         var q=Number(raw);
         if(!isFinite(q)||q<=0) return;
         imported.push(normalizeRow({
@@ -614,10 +659,13 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     });
     state.rows = grouped;
     state.lenFilter = "";
+    state.dayFilter = "";
     syncInputs();
     render();
     $("status").className="status";
-    $("status").textContent = "Import Planning V2 : "+grouped.length+" ligne(s) chargée(s) par jour ("+fmt0(imported.length)+" entrée(s) source). Ø="+fmt0(state.diam)+" mm, volige="+fmt0(state.volige)+" mm.";
+    $("status").textContent = "Import Planning V2 : "+grouped.length+" ligne(s) chargée(s) par jour ("+fmt0(imported.length)+" entrée(s) source)"
+      + (ignored ? ", "+fmt0(ignored)+" annotation(s) ignorée(s)" : "")
+      + ". Ø="+fmt0(state.diam)+" mm, volige="+fmt0(state.volige)+" mm.";
   });
 
   function setStatus(msg, bad){

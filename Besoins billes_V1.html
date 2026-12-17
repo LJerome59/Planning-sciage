@@ -73,20 +73,81 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
 .leg{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted)}
 .swatch{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
+.topline{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.toplineBtns{display:flex;gap:5px;flex-shrink:0}
+.h1extra{color:var(--muted);font-weight:400}
+.short{display:none}
+.ico{display:none}
+[hidden]{display:none!important}
+@media (max-width:620px){
+  body{padding:8px 6px 14px;font-size:12px}
+  .wrap{gap:8px}
+  .topline{gap:6px}
+  .topline h1{font-size:1.05rem}
+  .h1extra,.sub{display:none}
+  .toplineBtns button{font-size:.72rem;padding:5px 7px}
+  .panel{padding:9px 8px;border-radius:8px}
+  .panel h2{margin-bottom:8px;font-size:.66rem}
+  .row{gap:6px 8px}
+  label{font-size:.68rem;gap:2px}
+  .inp{padding-left:6px}
+  .inp input{width:66px;font-size:.85rem;padding:5px 5px 5px 0}
+  .inp select{min-width:84px;font-size:.8rem;padding:5px 4px 5px 0}
+  .actions{gap:5px}
+  button{font-size:.72rem;padding:5px 7px}
+  .note{font-size:.68rem;line-height:1.3;margin-top:6px!important}
+  .status{font-size:.7rem;margin-top:6px;min-height:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .tablewrap{border-radius:6px}
+  table{min-width:0;table-layout:fixed;font-size:.72rem}
+  th,td{padding:3px 3px}
+  th.dim,td.dim{width:13.5%}
+  th.qtycol,td.qtycol{width:13%}
+  th.needcol,td.needcol{width:13%}
+  th.drycol,td.drycol{width:8%}
+  th.couchecol,td.couchecol{width:9%}
+  th.no-print,td.no-print{width:16%}
+  thead th{font-size:.6rem;letter-spacing:0;white-space:normal;line-height:1.1;padding:4px 2px}
+  .full{display:none}
+  .short{display:inline}
+  .cell{width:100%;min-width:0;font-size:.74rem;padding:3px 2px;border-radius:3px}
+  td.dim .cell,td.qtycol .cell{width:100%;min-width:0}
+  select.cell{min-width:0}
+  td.couchecol select.cell{width:100%;min-width:0;padding:2px 0;font-size:.7rem}
+  .drybtn{width:22px;height:22px;font-size:.85rem;border-radius:5px}
+  .needcol{font-size:.74rem}
+  .mini{padding:2px 4px;font-size:.72rem;line-height:1}
+  .rowbtns{gap:2px}
+  .lbl{display:none}
+  .ico{display:inline}
+  .totals{gap:5px;margin-top:8px}
+  .total{flex:1 1 28%;min-width:0;padding:5px 7px;border-radius:6px}
+  .total .k{font-size:.55rem;letter-spacing:0}
+  .total .v{font-size:.95rem}
+  .total .u{font-size:.6rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .legend{margin-top:7px;gap:3px 8px}
+  .leg{font-size:.66rem;gap:4px}
+  .swatch{width:10px;height:10px}
+}
 @media print{
-  body{background:#fff;padding:0}.panel{box-shadow:none}.actions button,.rowbtns,.no-print{display:none!important}
+  body{background:#fff;padding:0}.panel{box-shadow:none}.actions button,.rowbtns,.no-print,.toplineBtns{display:none!important}
   .cell{border:0;padding:0;background:transparent} .tablewrap{overflow:visible}
 }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div>
-    <h1>Besoins en billes — visu rapide</h1>
-    <p class="sub">Calcule le nombre de billes nécessaires par format (même logique que le Plan de sciage V6). Les lignes de même longueur ont la même couleur.</p>
+  <div class="topline">
+    <div>
+      <h1>Besoins en billes<span class="h1extra"> — visu rapide</span></h1>
+      <p class="sub">Calcule le nombre de billes nécessaires par format (même logique que le Plan de sciage V6). Les lignes de même longueur ont la même couleur.</p>
+    </div>
+    <div class="toplineBtns">
+      <button id="quickLoad" type="button" title="Charger depuis GitHub" aria-label="Charger depuis GitHub">↻</button>
+      <button id="toggleParams" type="button" aria-expanded="true" aria-controls="paramsPanel">⚙ Paramètres <span id="paramsArrow">▾</span></button>
+    </div>
   </div>
 
-  <section class="panel">
+  <section class="panel" id="paramsPanel">
     <h2>Paramètres bille</h2>
     <div class="row">
       <label>Ø bille (mm)
@@ -116,8 +177,8 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
       <input id="dataFile" type="file" accept=".json,application/json" hidden>
     </div>
     <p class="note" style="margin-top:6px">Synchronisation PC → téléphone : sur le PC, cliquer « Exporter les données », placer <strong>besoins_billes_data.json</strong> dans le dossier du dépôt, puis faire le push. Sur le téléphone, cliquer « Charger depuis GitHub ».</p>
-    <p id="status" class="status" aria-live="polite"></p>
   </section>
+  <p id="status" class="status" aria-live="polite"></p>
 
   <section class="panel">
     <h2>Formats / besoins</h2>
@@ -125,9 +186,9 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
       <table>
         <thead>
           <tr>
-            <th class="dim">Larg. (mm)</th>
-            <th class="dim">Ep. (mm)</th>
-            <th class="dim">Long. (mm)</th>
+            <th class="dim"><span class="full">Long. (mm)</span><span class="short">Long.</span></th>
+            <th class="dim"><span class="full">Larg. (mm)</span><span class="short">Larg.</span></th>
+            <th class="dim"><span class="full">Ep. (mm)</span><span class="short">Ep.</span></th>
             <th class="num qtycol">Qté</th>
             <th class="drycol">S</th>
             <th class="couchecol">C.</th>
@@ -295,9 +356,9 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
       var q=num(r.qty);
       var impossible = q>0 && per<=0 && num(r.w)>0 && num(r.e)>0;
       return '<tr style="--rowbg:'+bg+';--rowfg:'+fg+'">'
+        + tdNum('l',i,r.l,1,'Longueur','dim')
         + tdNum('w',i,r.w,1,'Largeur','dim')
         + tdNum('e',i,r.e,1,'Épaisseur','dim')
-        + tdNum('l',i,r.l,1,'Longueur','dim')
         + tdNum('qty',i,r.qty,1,'Quantité','num qtycol')
         + '<td class="drycol"><button type="button" class="drybtn'+(r.sechoir==="Oui"?' on':'')+'" data-i="'+i+'" data-k="sechoirBtn" aria-label="Séchoir ligne '+(i+1)+'" aria-pressed="'+(r.sechoir==="Oui"?'true':'false')+'" title="'+(r.sechoir==="Oui"?'Séchoir actif (cliquer pour désactiver)':'Pas de séchoir (cliquer pour activer)')+'">S</button></td>'
         + '<td class="couchecol"><select class="cell" data-i="'+i+'" data-k="couches" aria-label="Couches ligne '+(i+1)+'"'+(r.sechoir==="Oui"?"":" disabled")+'>'
@@ -305,7 +366,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
             + '<option value="2C"'+(r.couches==="2C"?' selected':'')+'>2C</option>'
           + '</select></td>'
         + '<td class="num needcol" style="font-weight:700" title="'+(per>0?per+' planche(s) par bille':'Format impossible dans cette bille')+'">'+(need>0?fmt0(need):(impossible?'<span style="color:#a2461b">—</span>':''))+'</td>'
-        + '<td class="no-print"><div class="rowbtns"><button type="button" class="mini" data-act="dup" data-i="'+i+'">Dupliquer</button><button type="button" class="mini danger" data-act="del" data-i="'+i+'">Suppr.</button></div></td>'
+        + '<td class="no-print"><div class="rowbtns"><button type="button" class="mini" data-act="dup" data-i="'+i+'" title="Dupliquer"><span class="lbl">Dupliquer</span><span class="ico">⧉</span></button><button type="button" class="mini danger" data-act="del" data-i="'+i+'" title="Supprimer"><span class="lbl">Suppr.</span><span class="ico">✕</span></button></div></td>'
         + '</tr>';
     }).join("");
 
@@ -533,6 +594,19 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
         setStatus("Impossible de charger " + DATA_FILE + " (" + (e && e.message ? e.message : e) + "). Vérifiez que le fichier a bien été poussé sur GitHub.", true);
       });
   });
+
+  var PARAMS_KEY = "besoins_billes_params_open";
+  function setParamsOpen(open){
+    $("paramsPanel").hidden = !open;
+    $("toggleParams").setAttribute("aria-expanded", open?"true":"false");
+    $("paramsArrow").textContent = open?"▾":"▸";
+    try{ localStorage.setItem(PARAMS_KEY, open?"1":"0"); }catch(e){}
+  }
+  $("toggleParams").addEventListener("click", function(){ setParamsOpen($("paramsPanel").hidden); });
+  $("quickLoad").addEventListener("click", function(){ $("loadGitHub").click(); });
+  var pref = null;
+  try{ pref = localStorage.getItem(PARAMS_KEY); }catch(e){}
+  setParamsOpen(pref===null ? window.innerWidth>620 : pref==="1");
 
   syncInputs();
   render();

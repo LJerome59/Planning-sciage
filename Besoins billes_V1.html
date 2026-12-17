@@ -109,6 +109,13 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
       </div>
     </div>
     <p class="note" style="margin-top:10px">L’import lit directement les données enregistrées du fichier <strong>Planning de sciage_V2.html</strong> (même navigateur). Les quantités importées correspondent au total des jours du planning. Le filtre longueur met à jour les totaux affichés.</p>
+    <div class="actions" style="margin-top:10px">
+      <button id="exportData" type="button" class="pri">Exporter les données</button>
+      <button id="importData" type="button">Importer un fichier</button>
+      <button id="loadGitHub" type="button">Charger depuis GitHub</button>
+      <input id="dataFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="note" style="margin-top:6px">Synchronisation PC → téléphone : sur le PC, cliquer « Exporter les données », placer <strong>besoins_billes_data.json</strong> dans le dossier du dépôt, puis faire le push. Sur le téléphone, cliquer « Charger depuis GitHub ».</p>
     <p id="status" class="status" aria-live="polite"></p>
   </section>
 
@@ -144,6 +151,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
   var PLANNING_KEY = "planning_sciage_v2c";
   var PLANNING_OLD = "planning_sciage_v2b";
   var SELF_KEY = "besoins_billes_v1";
+  var DATA_FILE = "besoins_billes_data.json";
   var LENGTH_COLORS = ["#F7E7A8","#CFE7F7","#D9F0D8","#F7D9C4","#E3D8F5","#F6D7E2","#D7EEE8","#F2E6C9","#DDE7CF","#F5D0C8"];
 
   function $(id){ return document.getElementById(id); }
@@ -454,6 +462,76 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
     render();
     $("status").className="status";
     $("status").textContent = "Import Planning V2 : "+grouped.length+" format(s) chargé(s) ("+fmt0(imported.length)+" ligne(s) source). Ø="+fmt0(state.diam)+" mm, volige="+fmt0(state.volige)+" mm.";
+  });
+
+  function setStatus(msg, bad){
+    $("status").className = "status" + (bad?" bad":"");
+    $("status").textContent = msg;
+  }
+
+  function applyData(obj, source){
+    var s = (obj && obj.state) ? obj.state : obj;
+    if(!s || !Array.isArray(s.rows) || !s.rows.length){
+      setStatus("Fichier de données invalide : aucune ligne trouvée.", true);
+      return false;
+    }
+    state = normalizeState(s);
+    syncInputs();
+    render();
+    var when = (obj && obj.exportedAt) ? (" — sauvegarde du " + String(obj.exportedAt).replace("T"," ").slice(0,16)) : "";
+    setStatus("Données chargées depuis " + source + " : " + state.rows.length + " format(s)." + when);
+    return true;
+  }
+
+  $("exportData").addEventListener("click", function(){
+    var payload = { app:"besoins_billes_v1", exportedAt:new Date().toISOString(), state:JSON.parse(JSON.stringify(state)) };
+    try{
+      var blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = DATA_FILE;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+      setStatus("Fichier " + DATA_FILE + " téléchargé. Placez-le dans le dossier du dépôt sur le PC, puis faites le push.");
+    }catch(e){
+      setStatus("Export impossible : " + (e && e.message ? e.message : e), true);
+    }
+  });
+
+  $("importData").addEventListener("click", function(){ $("dataFile").click(); });
+  $("dataFile").addEventListener("change", function(){
+    var f = $("dataFile").files && $("dataFile").files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var obj;
+      try{ obj = JSON.parse(String(reader.result)); }
+      catch(e){ setStatus("Fichier JSON illisible.", true); return; }
+      applyData(obj, "le fichier " + f.name);
+    };
+    reader.onerror = function(){ setStatus("Lecture du fichier impossible.", true); };
+    reader.readAsText(f);
+    $("dataFile").value = "";
+  });
+
+  $("loadGitHub").addEventListener("click", function(){
+    if(!confirm("Remplacer les données affichées par celles de GitHub ?")) return;
+    setStatus("Chargement depuis GitHub…");
+    var url = new URL(DATA_FILE, location.href).href + "?t=" + Date.now();
+    fetch(url, {cache:"no-store"})
+      .then(function(res){ if(!res.ok) throw new Error("HTTP " + res.status); return res.text(); })
+      .then(function(txt){
+        var obj;
+        try{ obj = JSON.parse(txt); }
+        catch(e){ throw new Error("JSON invalide"); }
+        applyData(obj, "GitHub");
+      })
+      .catch(function(e){
+        setStatus("Impossible de charger " + DATA_FILE + " (" + (e && e.message ? e.message : e) + "). Vérifiez que le fichier a bien été poussé sur GitHub.", true);
+      });
   });
 
   syncInputs();

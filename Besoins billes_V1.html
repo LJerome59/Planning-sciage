@@ -79,6 +79,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
 .swatch{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
 th.daycol,td.daycol{width:52px;text-align:center}
 .daybtn{min-width:26px;padding:3px 4px;font:700 .74rem var(--mono);border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.6);color:var(--fg);cursor:pointer}
+.daybtn small{display:block;font-size:.58rem;font-weight:400;opacity:.75;line-height:1}
 .daybtn:hover{border-color:var(--today)}
 .daybtn.now{border:3px solid var(--today);color:var(--today-ink);background:var(--today-soft);box-shadow:inset 0 0 0 1px var(--today-edge)}
 tfoot td{background:var(--soft);border-top:2px solid var(--line);font-weight:700;padding:6px 8px}
@@ -118,6 +119,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
   th.couchecol,td.couchecol{width:8%}
   th.no-print,td.no-print{width:15%}
   .daybtn{min-width:0;width:100%;padding:2px 0;font-size:.7rem;border-width:1px;border-radius:4px}
+  .daybtn small{display:none}
   .daybtn.now{border-width:3px}
   tfoot td{padding:4px 2px;font-size:.72rem}
   thead th{font-size:.6rem;letter-spacing:0;white-space:normal;line-height:1.1;padding:4px 2px}
@@ -272,11 +274,16 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     var d=new Date(iso+"T12:00:00");
     return isNaN(d.getTime())?"—":DOW2[d.getDay()];
   }
+  function dayNum(iso){
+    if(!iso) return "—";
+    var d=new Date(iso+"T12:00:00");
+    return isNaN(d.getTime())?"—":String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
+  }
   function dayLabel(iso){
     if(!iso) return "Sans jour";
     var d=new Date(iso+"T12:00:00");
     if(isNaN(d.getTime())) return "Sans jour";
-    return DOW2[d.getDay()]+" "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
+    return DOW2[d.getDay()]+" "+dayNum(iso);
   }
 
   // Logique exacte du Plan de sciage V6 (layout / asym / best) — identique à Planning V2
@@ -324,6 +331,16 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
     ];
   }
   var state = load() || {diam:400,volige:18,kerf:3,lenFilter:"",dayFilter:"",rows:defaultRows()};
+
+  function sortStateRows(){
+    state.rows.sort(function(a,b){
+      return String(a.day||"9999").localeCompare(String(b.day||"9999"))
+        || num(a.l)-num(b.l) || num(a.w)-num(b.w) || num(a.e)-num(b.e)
+        || String(a.sechoir||"").localeCompare(String(b.sechoir||""))
+        || String(a.couches||"").localeCompare(String(b.couches||""));
+    });
+  }
+  sortStateRows();
 
   function save(){
     try{ localStorage.setItem(SELF_KEY, JSON.stringify(state)); }catch(e){}
@@ -460,7 +477,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
       var q=num(r.qty);
       var impossible = q>0 && per<=0 && num(r.w)>0 && num(r.e)>0;
       return '<tr style="--rowbg:'+bg+';--rowfg:'+fg+'">'
-        + '<td class="daycol"><button type="button" class="daybtn'+(r.day===today?' now':'')+'" data-i="'+i+'" data-k="dayBtn" title="'+esc(dayLabel(r.day))+' — toucher pour changer de jour">'+esc(dayShort(r.day))+'</button></td>'
+        + '<td class="daycol"><button type="button" class="daybtn'+(r.day===today?' now':'')+'" data-i="'+i+'" data-k="dayBtn" title="'+esc(dayLabel(r.day))+' — toucher pour changer de jour">'+esc(dayShort(r.day))+'<small>'+esc(dayNum(r.day))+'</small></button></td>'
         + tdNum('l',i,r.l,1,'Longueur','dim')
         + tdNum('w',i,r.w,1,'Largeur','dim')
         + tdNum('e',i,r.e,1,'Épaisseur','dim')
@@ -548,6 +565,7 @@ tfoot td.num{text-align:right;font-family:var(--mono)}
       var vals=[""].concat(planningDays(planningStart()).map(function(d){return d.date;}));
       var at=vals.indexOf(state.rows[di].day||"");
       state.rows[di].day=vals[(at+1)%vals.length];
+      sortStateRows();
       render();
       return;
     }

@@ -18,8 +18,8 @@ if errorlevel 1 (
 
 git branch -M main >nul 2>&1
 
-echo Ajout des fichiers HTML...
-git add "Planning de sciage_V2.html" "Besoins billes_V1.html" "Plan de sciage_V6.html"
+echo Ajout de TOUS les fichiers...
+git add -A
 if errorlevel 1 (
   echo ERREUR : impossible d'ajouter les fichiers.
   pause

@@ -8,11 +8,13 @@
 :root{
   --bg:#eef2ee;--card:#fff;--fg:#1b2420;--muted:#5d6963;--line:#d3dad5;
   --accent:#1f6b52;--accent-fg:#fff;--warn:#a2461b;--soft:#f6f8f6;
+  --today:#8B73AE;--today-edge:#C6B4DE;--today-ink:#6A508F;--today-soft:rgba(139,115,174,.10);
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#131a17;--card:#1c2521;--fg:#e6ece8;--muted:#9aa8a1;--line:#33403a;
   --accent:#5fc59f;--accent-fg:#0d1a14;--warn:#f0a07a;--soft:#16201b;color-scheme:dark;
+  --today:#A78FC8;--today-edge:#D0BEE6;--today-ink:#6E5491;--today-soft:rgba(167,143,200,.16);
 }}
 *{box-sizing:border-box}
 body{margin:0;padding:20px 16px 32px;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -73,6 +75,12 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
 .leg{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted)}
 .swatch{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
+th.daycol,td.daycol{width:52px;text-align:center}
+.daybtn{min-width:26px;padding:3px 4px;font:700 .74rem var(--mono);border:1px solid var(--line);border-radius:5px;background:rgba(255,255,255,.6);color:var(--fg);cursor:pointer}
+.daybtn:hover{border-color:var(--today)}
+.daybtn.now{border:3px solid var(--today);color:var(--today-ink);background:var(--today-soft);box-shadow:inset 0 0 0 1px var(--today-edge)}
+tfoot td{background:var(--soft);border-top:2px solid var(--line);font-weight:700;padding:6px 8px}
+tfoot td.num{text-align:right;font-family:var(--mono)}
 .topline{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .toplineBtns{display:flex;gap:5px;flex-shrink:0}
 .h1extra{color:var(--muted);font-weight:400}
@@ -100,12 +108,16 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
   .tablewrap{border-radius:6px}
   table{min-width:0;table-layout:fixed;font-size:.72rem}
   th,td{padding:3px 3px}
-  th.dim,td.dim{width:13.5%}
-  th.qtycol,td.qtycol{width:13%}
-  th.needcol,td.needcol{width:13%}
-  th.drycol,td.drycol{width:8%}
-  th.couchecol,td.couchecol{width:9%}
-  th.no-print,td.no-print{width:16%}
+  th.daycol,td.daycol{width:10%}
+  th.dim,td.dim{width:12%}
+  th.qtycol,td.qtycol{width:12%}
+  th.needcol,td.needcol{width:12%}
+  th.drycol,td.drycol{width:7%}
+  th.couchecol,td.couchecol{width:8%}
+  th.no-print,td.no-print{width:15%}
+  .daybtn{min-width:0;width:100%;padding:2px 0;font-size:.7rem;border-width:1px;border-radius:4px}
+  .daybtn.now{border-width:3px}
+  tfoot td{padding:4px 2px;font-size:.72rem}
   thead th{font-size:.6rem;letter-spacing:0;white-space:normal;line-height:1.1;padding:4px 2px}
   .full{display:none}
   .short{display:inline}
@@ -186,6 +198,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
       <table>
         <thead>
           <tr>
+            <th class="daycol"><span class="full">Jour</span><span class="short">J.</span></th>
             <th class="dim"><span class="full">Long. (mm)</span><span class="short">Long.</span></th>
             <th class="dim"><span class="full">Larg. (mm)</span><span class="short">Larg.</span></th>
             <th class="dim"><span class="full">Ep. (mm)</span><span class="short">Ep.</span></th>
@@ -197,6 +210,16 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
           </tr>
         </thead>
         <tbody id="tbody"></tbody>
+        <tfoot>
+          <tr>
+            <td class="daycol">Total</td>
+            <td></td><td></td><td></td>
+            <td class="num" id="fQty">0</td>
+            <td></td><td></td>
+            <td class="num" id="fBilles">0</td>
+            <td class="no-print"></td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     <div id="legend" class="legend"></div>
@@ -220,6 +243,34 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
   function fmt(n,d){ return (isFinite(n)?n:0).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d}); }
   function fmt0(n){ return (isFinite(n)?n:0).toLocaleString("fr-FR",{maximumFractionDigits:0}); }
   function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  var DOW2=["Di","Lu","Ma","Me","Je","Ve","Sa"];
+  function isoDate(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function todayIso(){ return isoDate(new Date()); }
+  function planningDays(start){
+    var s=start||"2026-11-06", d=new Date(s+"T12:00:00"), out=[];
+    if(isNaN(d.getTime())) d=new Date("2026-11-06T12:00:00");
+    while(out.length<11){
+      var g=d.getDay();
+      if(g!==0&&g!==6) out.push({date:isoDate(d),label:DOW2[g]+" "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")});
+      d.setDate(d.getDate()+1);
+    }
+    return out;
+  }
+  function planningStart(){
+    var p=readPlanning();
+    return (p&&p.start)||state.start||"2026-11-06";
+  }
+  function dayShort(iso){
+    if(!iso) return "—";
+    var d=new Date(iso+"T12:00:00");
+    return isNaN(d.getTime())?"—":DOW2[d.getDay()];
+  }
+  function dayLabel(iso){
+    if(!iso) return "Sans jour";
+    var d=new Date(iso+"T12:00:00");
+    if(isNaN(d.getTime())) return "Sans jour";
+    return DOW2[d.getDay()]+" "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
+  }
 
   // Logique exacte du Plan de sciage V6 (layout / asym / best) — identique à Planning V2
   function v6Layout(P,o){
@@ -260,9 +311,9 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
 
   function defaultRows(){
     return [
-      {w:100,e:27,l:2400,qty:120,sechoir:"Non",couches:"1C"},
-      {w:100,e:27,l:3000,qty:80,sechoir:"Oui",couches:"2C"},
-      {w:80,e:18,l:2400,qty:200,sechoir:"Non",couches:"1C"}
+      {day:"2026-11-06",w:100,e:27,l:2400,qty:120,sechoir:"Non",couches:"1C"},
+      {day:"2026-11-09",w:100,e:27,l:3000,qty:80,sechoir:"Oui",couches:"2C"},
+      {day:"2026-11-10",w:80,e:18,l:2400,qty:200,sechoir:"Non",couches:"1C"}
     ];
   }
   var state = load() || {diam:400,volige:18,kerf:3,lenFilter:"",rows:defaultRows()};
@@ -289,6 +340,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
   }
   function normalizeRow(r){
     return {
+      day: r.day==null?"":String(r.day),
       w: r.w==null?"":String(r.w),
       e: r.e==null?"":String(r.e),
       l: intStr(r.l),
@@ -352,7 +404,15 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
     var pal=lengthPalette();
     renderLegend(pal);
     var tbody=$("tbody");
-    tbody.innerHTML = state.rows.map(function(r,i){
+    var order=state.rows.map(function(r,i){return {r:r,i:i};});
+    order.sort(function(a,b){
+      var da=a.r.day||"9999", db=b.r.day||"9999";
+      if(da!==db) return da<db?-1:1;
+      return num(a.r.l)-num(b.r.l) || num(a.r.w)-num(b.r.w) || num(a.r.e)-num(b.r.e);
+    });
+    var today=todayIso();
+    tbody.innerHTML = order.map(function(o){
+      var r=o.r, i=o.i;
       if(!rowMatchesFilter(r)) return '';
       var per=planksPerLog(r.w,r.e,state.diam,state.volige,state.kerf);
       var need=billesNeeded(r.qty,per);
@@ -361,6 +421,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
       var q=num(r.qty);
       var impossible = q>0 && per<=0 && num(r.w)>0 && num(r.e)>0;
       return '<tr style="--rowbg:'+bg+';--rowfg:'+fg+'">'
+        + '<td class="daycol"><button type="button" class="daybtn'+(r.day===today?' now':'')+'" data-i="'+i+'" data-k="dayBtn" title="'+esc(dayLabel(r.day))+' — toucher pour changer de jour">'+esc(dayShort(r.day))+'</button></td>'
         + tdNum('l',i,r.l,1,'Longueur','dim')
         + tdNum('w',i,r.w,1,'Largeur','dim')
         + tdNum('e',i,r.e,1,'Épaisseur','dim')
@@ -375,19 +436,22 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
         + '</tr>';
     }).join("");
 
-    var totalB=0,totalLogVol=0, impossibleCount=0, shown=0;
+    var totalB=0,totalQ=0,totalLogVol=0, impossibleCount=0, shown=0;
     state.rows.forEach(function(r){
       if(!rowMatchesFilter(r)) return;
       shown++;
       var per=planksPerLog(r.w,r.e,state.diam,state.volige,state.kerf);
       var need=billesNeeded(r.qty,per);
       totalB+=need;
+      totalQ+=num(r.qty);
       var L=num(r.l)/1000;
       var logVol=Math.PI*Math.pow(num(state.diam)/2000,2)*L;
       if(need>0 && L>0) totalLogVol += need*logVol;
       if(num(r.qty)>0 && per<=0 && num(r.w)>0 && num(r.e)>0) impossibleCount++;
     });
     $("tBilles").textContent = fmt0(totalB);
+    $("fQty").textContent = fmt0(totalQ);
+    $("fBilles").textContent = fmt0(totalB);
     $("tLogVol").textContent = fmt(totalLogVol,2);
     $("tRows").textContent = fmt0(shown);
     $("tBillesU").textContent = state.lenFilter ? "pour "+state.lenFilter+" mm" : "total (formats séparés)";
@@ -438,6 +502,15 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
   });
 
   $("tbody").addEventListener("click", function(e){
+    var dayBtn=e.target.closest('button[data-k="dayBtn"]');
+    if(dayBtn){
+      var di=Number(dayBtn.getAttribute("data-i")); if(!isFinite(di)||!state.rows[di]) return;
+      var vals=[""].concat(planningDays(planningStart()).map(function(d){return d.date;}));
+      var at=vals.indexOf(state.rows[di].day||"");
+      state.rows[di].day=vals[(at+1)%vals.length];
+      render();
+      return;
+    }
     var dry=e.target.closest('button[data-k="sechoirBtn"]');
     if(dry){
       var di=Number(dry.getAttribute("data-i")); if(!isFinite(di)||!state.rows[di]) return;
@@ -449,7 +522,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
     var btn=e.target.closest("button[data-act]"); if(!btn) return;
     var i=Number(btn.getAttribute("data-i")); if(!isFinite(i) || !state.rows[i]) return;
     var act=btn.getAttribute("data-act");
-    if(act==="del"){ state.rows.splice(i,1); if(!state.rows.length) state.rows.push({w:"",e:"",l:"",qty:"",sechoir:"Non",couches:"1C"}); render(); }
+    if(act==="del"){ state.rows.splice(i,1); if(!state.rows.length) state.rows.push({day:"",w:"",e:"",l:"",qty:"",sechoir:"Non",couches:"1C"}); render(); }
     if(act==="dup"){ var copy=JSON.parse(JSON.stringify(state.rows[i])); state.rows.splice(i+1,0,copy); render(); }
   });
 
@@ -459,7 +532,7 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
   $("lenFilter").addEventListener("change", function(){ state.lenFilter = $("lenFilter").value; render(); });
 
   $("addRow").addEventListener("click", function(){
-    state.rows.push({w:"",e:"",l:state.lenFilter||"",qty:"",sechoir:"Non",couches:"1C"});
+    state.rows.push({day:"",w:"",e:"",l:state.lenFilter||"",qty:"",sechoir:"Non",couches:"1C"});
     render();
     setTimeout(function(){ var rows=$("tbody").querySelectorAll("tr"); if(rows.length) { var inp=rows[rows.length-1].querySelector("input"); if(inp) inp.focus(); } }, 0);
   });
@@ -499,17 +572,23 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
     }
     if(p.billeD!=null) state.diam = num(p.billeD)||state.diam;
     if(p.billeV!=null) state.volige = num(p.billeV);
+    var days=planningDays(p.start||planningStart());
     var imported=[];
     p.rows.forEach(function(r){
-      var qty=totalQty(r);
       var w=r.w, e=r.e, l=r.l;
       var hasDim = num(w)>0 || num(e)>0 || num(l)>0;
-      if(!hasDim && qty<=0) return;
-      imported.push(normalizeRow({
-        w:w, e:e, l:l, qty:qty>0?String(Math.round(qty)): "",
-        sechoir:r.dry==="Oui"?"Oui":"Non",
-        couches:r.dryc==="2C"?"2C":"1C"
-      }));
+      if(!hasDim) return;
+      var dlist=r.days||[];
+      days.forEach(function(d,j){
+        var raw=(dlist[j]&&dlist[j].v!=null)?String(dlist[j].v).replace(",",".").trim():"";
+        var q=Number(raw);
+        if(!isFinite(q)||q<=0) return;
+        imported.push(normalizeRow({
+          day:d.date, w:w, e:e, l:l, qty:String(Math.round(q)),
+          sechoir:r.dry==="Oui"?"Oui":"Non",
+          couches:r.dryc==="2C"?"2C":"1C"
+        }));
+      });
     });
     if(!imported.length){
       $("status").className="status bad";
@@ -519,24 +598,26 @@ td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-righ
     }
     var grouped=[];
     imported.forEach(function(r){
-      var key=[r.w,r.e,r.l,r.sechoir,r.couches].join("|");
+      var key=[r.day,r.w,r.e,r.l,r.sechoir,r.couches].join("|");
       var found=null;
       for(var i=0;i<grouped.length;i++){
         var g=grouped[i];
-        if([g.w,g.e,g.l,g.sechoir,g.couches].join("|")===key){ found=g; break; }
+        if([g.day,g.w,g.e,g.l,g.sechoir,g.couches].join("|")===key){ found=g; break; }
       }
       if(found){ found.qty = String((num(found.qty)||0) + (num(r.qty)||0)); }
       else grouped.push(r);
     });
     grouped.sort(function(a,b){
-      return num(a.l)-num(b.l) || num(a.w)-num(b.w) || num(a.e)-num(b.e) || (a.sechoir+a.couches).localeCompare(b.sechoir+b.couches);
+      return String(a.day||"9999").localeCompare(String(b.day||"9999"))
+        || num(a.l)-num(b.l) || num(a.w)-num(b.w) || num(a.e)-num(b.e)
+        || (a.sechoir+a.couches).localeCompare(b.sechoir+b.couches);
     });
     state.rows = grouped;
     state.lenFilter = "";
     syncInputs();
     render();
     $("status").className="status";
-    $("status").textContent = "Import Planning V2 : "+grouped.length+" format(s) chargé(s) ("+fmt0(imported.length)+" ligne(s) source). Ø="+fmt0(state.diam)+" mm, volige="+fmt0(state.volige)+" mm.";
+    $("status").textContent = "Import Planning V2 : "+grouped.length+" ligne(s) chargée(s) par jour ("+fmt0(imported.length)+" entrée(s) source). Ø="+fmt0(state.diam)+" mm, volige="+fmt0(state.volige)+" mm.";
   });
 
   function setStatus(msg, bad){

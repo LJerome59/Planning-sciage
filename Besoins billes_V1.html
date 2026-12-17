@@ -1,0 +1,467 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Besoins billes</title>
+<style>
+:root{
+  --bg:#eef2ee;--card:#fff;--fg:#1b2420;--muted:#5d6963;--line:#d3dad5;
+  --accent:#1f6b52;--accent-fg:#fff;--warn:#a2461b;--soft:#f6f8f6;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#131a17;--card:#1c2521;--fg:#e6ece8;--muted:#9aa8a1;--line:#33403a;
+  --accent:#5fc59f;--accent-fg:#0d1a14;--warn:#f0a07a;--soft:#16201b;color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 16px 32px;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:1.35rem;letter-spacing:-.01em}
+.sub{margin:3px 0 0;color:var(--muted);font-size:.88rem}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.panel h2{margin:0 0 12px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
+.inp{display:flex;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding-left:9px}
+.inp:focus-within{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 30%,transparent)}
+.inp input,.inp select{width:100%;min-width:0;background:none;border:0;color:var(--fg);font:1rem var(--mono);padding:8px 9px 8px 0;outline:none}
+.inp input{width:92px}
+.inp select{min-width:110px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:.84rem;padding:8px 12px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button.danger{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}
+.note{margin:0;color:var(--muted);font-size:.8rem}
+.status{margin:10px 0 0;font-size:.84rem;color:var(--muted);min-height:1.2em}
+.status.bad{color:var(--warn)}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:separate;border-spacing:0;min-width:860px;font-size:.86rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+th:last-child,td:last-child{border-right:0}
+thead th{position:sticky;top:0;background:var(--soft);font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;border-bottom:2px solid var(--line);text-align:left}
+th.num,td.num{text-align:right;font-family:var(--mono)}
+th.dim,td.dim{width:84px}
+th.qtycol,td.qtycol{width:72px}
+th.needcol,td.needcol{width:72px}
+th.couchecol,td.couchecol{width:52px;text-align:center}
+th.drycol,td.drycol{width:44px;text-align:center}
+tbody tr:hover td{filter:brightness(.985)}
+tbody td{background:var(--rowbg,#fff);color:var(--rowfg,#1b2420)}
+.cell{width:100%;min-width:64px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.12);border-radius:5px;color:inherit;font:.86rem var(--mono);padding:5px 7px}
+.cell:focus{outline:2px solid var(--accent);outline-offset:1px;background:#fff}
+td.num .cell{text-align:right}
+td.dim .cell{width:68px;min-width:68px}
+td.qtycol .cell{width:64px;min-width:64px}
+select.cell{min-width:74px}
+td.couchecol select.cell{width:50px;min-width:50px;padding-left:2px;padding-right:0;text-align:center}
+.drybtn{width:34px;height:34px;border-radius:8px;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.45);color:transparent;font:800 1.15rem/1 system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.drybtn:hover{border-color:#b42318}
+.drybtn.on{color:#c1121f;background:rgba(255,255,255,.85);border-color:rgba(193,18,31,.35);text-shadow:0 0 0 currentColor}
+.drybtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.lenpill{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.08);font:600 .76rem var(--mono)}
+.dryyes{color:#b42318;font-weight:700}
+.dryno{color:inherit;opacity:.8}
+.totals{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px}
+.total{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:150px}
+.total .k{font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.total .v{font:600 1.35rem var(--mono);margin-top:2px}
+.total .u{font-size:.75rem;color:var(--muted)}
+.rowbtns{display:flex;gap:6px}
+.mini{padding:5px 8px;font-size:.78rem}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
+.leg{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted)}
+.swatch{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
+@media print{
+  body{background:#fff;padding:0}.panel{box-shadow:none}.actions button,.rowbtns,.no-print{display:none!important}
+  .cell{border:0;padding:0;background:transparent} .tablewrap{overflow:visible}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Besoins en billes — visu rapide</h1>
+    <p class="sub">Calcule le nombre de billes nécessaires par format (même logique que le Plan de sciage V6). Les lignes de même longueur ont la même couleur.</p>
+  </div>
+
+  <section class="panel">
+    <h2>Paramètres bille</h2>
+    <div class="row">
+      <label>Ø bille (mm)
+        <span class="inp"><input id="diam" type="number" min="1" step="1" value="400"></span>
+      </label>
+      <label>Volige / chute (mm par côté)
+        <span class="inp"><input id="volige" type="number" min="0" step="1" value="18"></span>
+      </label>
+      <label>Trait de scie (mm)
+        <span class="inp"><input id="kerf" type="number" min="0" step="0.5" value="3"></span>
+      </label>
+      <label>Filtrer longueur
+        <span class="inp"><select id="lenFilter"><option value="">Toutes les longueurs</option></select></span>
+      </label>
+      <div class="actions" style="margin-left:auto">
+        <button id="importPlanning" type="button" class="pri">Importer depuis Planning V2</button>
+        <button id="addRow" type="button">+ Ajouter un format</button>
+        <button id="print" type="button">Imprimer</button>
+        <button id="reset" type="button" class="danger">Réinitialiser</button>
+      </div>
+    </div>
+    <p class="note" style="margin-top:10px">L’import lit directement les données enregistrées du fichier <strong>Planning de sciage_V2.html</strong> (même navigateur). Les quantités importées correspondent au total des jours du planning. Le filtre longueur met à jour les totaux affichés.</p>
+    <p id="status" class="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Formats / besoins</h2>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="dim">Larg. (mm)</th>
+            <th class="dim">Ep. (mm)</th>
+            <th class="dim">Long. (mm)</th>
+            <th class="num qtycol">Qté</th>
+            <th class="drycol">S</th>
+            <th class="couchecol">C.</th>
+            <th class="num needcol">Billes</th>
+            <th class="no-print"></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="legend" class="legend"></div>
+    <div class="totals">
+      <div class="total"><div class="k">Billes nécessaires</div><div class="v" id="tBilles">0</div><div class="u" id="tBillesU">total (formats séparés)</div></div>
+      <div class="total"><div class="k">Volume billes</div><div class="v" id="tLogVol">0</div><div class="u">m³ de bois rond</div></div>
+      <div class="total"><div class="k">Lignes</div><div class="v" id="tRows">0</div><div class="u" id="tRowsU">formats</div></div>
+    </div>
+  </section>
+</div>
+<script>
+(function(){
+  var PLANNING_KEY = "planning_sciage_v2c";
+  var PLANNING_OLD = "planning_sciage_v2b";
+  var SELF_KEY = "besoins_billes_v1";
+  var LENGTH_COLORS = ["#F7E7A8","#CFE7F7","#D9F0D8","#F7D9C4","#E3D8F5","#F6D7E2","#D7EEE8","#F2E6C9","#DDE7CF","#F5D0C8"];
+
+  function $(id){ return document.getElementById(id); }
+  function num(v){ var n=Number(String(v==null?"":v).replace(",", ".")); return isFinite(n)?n:0; }
+  function fmt(n,d){ return (isFinite(n)?n:0).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+  function fmt0(n){ return (isFinite(n)?n:0).toLocaleString("fr-FR",{maximumFractionDigits:0}); }
+  function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+  // Logique exacte du Plan de sciage V6 (layout / asym / best) — identique à Planning V2
+  function v6Layout(P,o){
+    var R=P.D/2, pitch=P.W+P.K, Hb=P.V>0?R-P.V:R, cols=[], total=0;
+    if(Hb<=0) return {cols:cols,total:0};
+    for(var x0=-Hb+o; x0+P.W<=Hb+1e-9; x0+=pitch){
+      var xm=Math.max(Math.abs(x0),Math.abs(x0+P.W)), n=0, u=0;
+      if(xm<R){ var h=Math.sqrt(R*R-xm*xm); u=Math.min(h,Hb); n=Math.floor((2*u+P.K)/(P.E+P.K)+1e-9); }
+      if(n>0){ cols.push({x0:x0,n:n}); total+=n; }
+    }
+    return {cols:cols,total:total};
+  }
+  function v6Asym(P,L){
+    if(!L.cols.length) return 0;
+    var Hb=P.V>0?P.D/2-P.V:P.D/2;
+    var first=L.cols[0].x0+Hb;
+    var last=Hb-(L.cols[L.cols.length-1].x0+P.W);
+    return Math.abs(first-last);
+  }
+  function v6Best(P){
+    var pitch=P.W+P.K, bestL=null, bestO=0, bestA=0, step=Math.max(0.5,pitch/300);
+    for(var o=0;o<pitch;o+=step){
+      var L=v6Layout(P,o), a=v6Asym(P,L);
+      if(!bestL||L.total>bestL.total||(L.total===bestL.total&&a<bestA-1e-9)){ bestL=L; bestO=o; bestA=a; }
+    }
+    return {L:bestL,o:bestO};
+  }
+  function planksPerLog(w,e,d,v,k){
+    var W=num(w),E=num(e),D=num(d),V=num(v),K=num(k);
+    if(W<=0||E<=0||D<=0||W>D+1e-9||V*2>=D) return 0;
+    return v6Best({D:D,W:W,E:E,V:V,K:K}).L.total;
+  }
+  function billesNeeded(qty,per){
+    var q=Math.max(0,Math.ceil(num(qty))), p=Math.max(0,Math.floor(num(per)));
+    if(q<=0||p<=0) return 0;
+    return Math.ceil(q/p);
+  }
+
+  function defaultRows(){
+    return [
+      {w:100,e:27,l:2400,qty:120,sechoir:"Non",couches:"1C"},
+      {w:100,e:27,l:3000,qty:80,sechoir:"Oui",couches:"2C"},
+      {w:80,e:18,l:2400,qty:200,sechoir:"Non",couches:"1C"}
+    ];
+  }
+  var state = load() || {diam:400,volige:18,kerf:3,lenFilter:"",rows:defaultRows()};
+
+  function save(){
+    try{ localStorage.setItem(SELF_KEY, JSON.stringify(state)); }catch(e){}
+  }
+  function load(){
+    try{ var o=JSON.parse(localStorage.getItem(SELF_KEY)||"null"); return o&&o.rows?normalizeState(o):null; }catch(e){ return null; }
+  }
+  function normalizeState(o){
+    return {
+      diam: num(o.diam)||400,
+      volige: num(o.volige),
+      kerf: (o.kerf==null||o.kerf==="") ? 3 : num(o.kerf),
+      lenFilter: o.lenFilter==null?"":String(o.lenFilter),
+      rows: (o.rows||[]).map(normalizeRow)
+    };
+  }
+  function normalizeRow(r){
+    return {
+      w: r.w==null?"":String(r.w),
+      e: r.e==null?"":String(r.e),
+      l: r.l==null?"":String(r.l),
+      qty: r.qty==null?"":String(r.qty),
+      sechoir: r.sechoir==="Oui"?"Oui":"Non",
+      couches: r.couches==="2C"?"2C":"1C"
+    };
+  }
+
+  function syncInputs(){
+    $("diam").value = state.diam;
+    $("volige").value = state.volige;
+    $("kerf").value = state.kerf;
+  }
+
+  function lengthPalette(){
+    var map={}, idx=0;
+    state.rows.forEach(function(r){
+      var k=String(r.l||"").trim();
+      if(!k) return;
+      if(!(k in map)){ map[k]=LENGTH_COLORS[idx % LENGTH_COLORS.length]; idx++; }
+    });
+    return map;
+  }
+
+  function updateLenFilter(){
+    var sel=$("lenFilter"), prev=state.lenFilter||"";
+    var lengths=[];
+    state.rows.forEach(function(r){
+      var k=String(r.l||"").trim();
+      if(k && lengths.indexOf(k)<0) lengths.push(k);
+    });
+    lengths.sort(function(a,b){ return num(a)-num(b); });
+    sel.innerHTML = '<option value="">Toutes les longueurs</option>' + lengths.map(function(k){
+      return '<option value="'+esc(k)+'"'+(prev===k?' selected':'')+'>'+esc(k)+' mm</option>';
+    }).join("");
+    if(prev && lengths.indexOf(prev)<0){ state.lenFilter=""; sel.value=""; }
+  }
+
+  function rowMatchesFilter(r){
+    if(!state.lenFilter) return true;
+    return String(r.l||"").trim() === String(state.lenFilter);
+  }
+
+  function renderLegend(pal){
+    var keys=Object.keys(pal).sort(function(a,b){ return num(a)-num(b); });
+    var active=state.lenFilter;
+    $("legend").innerHTML = keys.length ? keys.map(function(k){
+      var dim = active && active!==k ? ' style="opacity:.35"' : '';
+      return '<span class="leg"'+dim+'><span class="swatch" style="background:'+pal[k]+'"></span>'+esc(k)+' mm</span>';
+    }).join("") : '<span class="note">Les couleurs apparaissent quand une longueur est saisie.</span>';
+  }
+
+  function render(preserveFocus){
+    var ae = preserveFocus ? document.activeElement : null;
+    var aKey = ae && ae.getAttribute ? ae.getAttribute("data-k") : null;
+    var aI = ae && ae.getAttribute ? ae.getAttribute("data-i") : null;
+    var aStart=null, aEnd=null;
+    if(ae && ae.tagName==="INPUT"){ try{ aStart=ae.selectionStart; aEnd=ae.selectionEnd; }catch(e){} }
+    updateLenFilter();
+    var pal=lengthPalette();
+    renderLegend(pal);
+    var tbody=$("tbody");
+    tbody.innerHTML = state.rows.map(function(r,i){
+      if(!rowMatchesFilter(r)) return '';
+      var per=planksPerLog(r.w,r.e,state.diam,state.volige,state.kerf);
+      var need=billesNeeded(r.qty,per);
+      var bg=pal[String(r.l||"").trim()] || "#ffffff";
+      var fg="#1b2420";
+      var q=num(r.qty);
+      var impossible = q>0 && per<=0 && num(r.w)>0 && num(r.e)>0;
+      return '<tr style="--rowbg:'+bg+';--rowfg:'+fg+'">'
+        + tdNum('w',i,r.w,1,'Largeur','dim')
+        + tdNum('e',i,r.e,1,'Épaisseur','dim')
+        + tdNum('l',i,r.l,1,'Longueur','dim')
+        + tdNum('qty',i,r.qty,1,'Quantité','num qtycol')
+        + '<td class="drycol"><button type="button" class="drybtn'+(r.sechoir==="Oui"?' on':'')+'" data-i="'+i+'" data-k="sechoirBtn" aria-label="Séchoir ligne '+(i+1)+'" aria-pressed="'+(r.sechoir==="Oui"?'true':'false')+'" title="'+(r.sechoir==="Oui"?'Séchoir actif (cliquer pour désactiver)':'Pas de séchoir (cliquer pour activer)')+'">S</button></td>'
+        + '<td class="couchecol"><select class="cell" data-i="'+i+'" data-k="couches" aria-label="Couches ligne '+(i+1)+'"'+(r.sechoir==="Oui"?"":" disabled")+'>'
+            + '<option value="1C"'+(r.couches!=="2C"?' selected':'')+'>1C</option>'
+            + '<option value="2C"'+(r.couches==="2C"?' selected':'')+'>2C</option>'
+          + '</select></td>'
+        + '<td class="num needcol" style="font-weight:700" title="'+(per>0?per+' planche(s) par bille':'Format impossible dans cette bille')+'">'+(need>0?fmt0(need):(impossible?'<span style="color:#a2461b">—</span>':''))+'</td>'
+        + '<td class="no-print"><div class="rowbtns"><button type="button" class="mini" data-act="dup" data-i="'+i+'">Dupliquer</button><button type="button" class="mini danger" data-act="del" data-i="'+i+'">Suppr.</button></div></td>'
+        + '</tr>';
+    }).join("");
+
+    var totalB=0,totalLogVol=0, impossibleCount=0, shown=0;
+    state.rows.forEach(function(r){
+      if(!rowMatchesFilter(r)) return;
+      shown++;
+      var per=planksPerLog(r.w,r.e,state.diam,state.volige,state.kerf);
+      var need=billesNeeded(r.qty,per);
+      totalB+=need;
+      var L=num(r.l)/1000;
+      var logVol=Math.PI*Math.pow(num(state.diam)/2000,2)*L;
+      if(need>0 && L>0) totalLogVol += need*logVol;
+      if(num(r.qty)>0 && per<=0 && num(r.w)>0 && num(r.e)>0) impossibleCount++;
+    });
+    $("tBilles").textContent = fmt0(totalB);
+    $("tLogVol").textContent = fmt(totalLogVol,2);
+    $("tRows").textContent = fmt0(shown);
+    $("tBillesU").textContent = state.lenFilter ? "pour "+state.lenFilter+" mm" : "total (formats séparés)";
+    $("tRowsU").textContent = state.lenFilter ? "format(s) filtré(s)" : "formats";
+    $("status").className = "status" + (impossibleCount?" bad":"");
+    var base = "Calcul basé sur Ø "+fmt0(num(state.diam))+" mm, volige "+fmt0(num(state.volige))+" mm, trait de scie "+fmt(num(state.kerf),1)+" mm. Une bille est sciée dans un seul format.";
+    var filt = state.lenFilter ? " Filtre longueur : "+state.lenFilter+" mm (totaux filtrés)." : "";
+    $("status").textContent = impossibleCount
+      ? impossibleCount+" format(s) ne rentrent pas dans une bille de Ø "+fmt0(num(state.diam))+" mm (volige "+fmt0(num(state.volige))+" mm, trait "+fmt(num(state.kerf),1)+" mm)."+filt
+      : base+filt;
+    save();
+    if(aKey && aI!=null){
+      var el = tbody.querySelector('[data-k="'+aKey+'"][data-i="'+aI+'"]');
+      if(el && el.focus){
+        el.focus({preventScroll:true});
+        if(aStart!=null && el.setSelectionRange){ try{ el.setSelectionRange(aStart,aEnd); }catch(e){} }
+      }
+    }
+  }
+
+  function tdNum(k,i,v,step,label,cls){
+    return '<td class="'+cls+'"><input class="cell" type="number" min="0" step="'+step+'" data-i="'+i+'" data-k="'+k+'" value="'+esc(v)+'" aria-label="'+label+' ligne '+(i+1)+'"></td>';
+  }
+
+  $("tbody").addEventListener("input", function(e){
+    var t=e.target, i=Number(t.getAttribute("data-i")), k=t.getAttribute("data-k");
+    if(!isFinite(i) || !state.rows[i] || !k) return;
+    if(k==="sechoir"){
+      state.rows[i].sechoir = t.value==="Oui"?"Oui":"Non";
+      if(state.rows[i].sechoir!=="Oui") state.rows[i].couches = "1C";
+      render();
+    } else if(k==="couches"){
+      state.rows[i].couches = t.value==="2C"?"2C":"1C";
+      render();
+    } else {
+      state.rows[i][k] = t.value;
+      render(true);
+    }
+  });
+
+  $("tbody").addEventListener("click", function(e){
+    var dry=e.target.closest('button[data-k="sechoirBtn"]');
+    if(dry){
+      var di=Number(dry.getAttribute("data-i")); if(!isFinite(di)||!state.rows[di]) return;
+      state.rows[di].sechoir = state.rows[di].sechoir==="Oui" ? "Non" : "Oui";
+      if(state.rows[di].sechoir!=="Oui") state.rows[di].couches = "1C";
+      render();
+      return;
+    }
+    var btn=e.target.closest("button[data-act]"); if(!btn) return;
+    var i=Number(btn.getAttribute("data-i")); if(!isFinite(i) || !state.rows[i]) return;
+    var act=btn.getAttribute("data-act");
+    if(act==="del"){ state.rows.splice(i,1); if(!state.rows.length) state.rows.push({w:"",e:"",l:"",qty:"",sechoir:"Non",couches:"1C"}); render(); }
+    if(act==="dup"){ var copy=JSON.parse(JSON.stringify(state.rows[i])); state.rows.splice(i+1,0,copy); render(); }
+  });
+
+  ["diam","volige","kerf"].forEach(function(id){
+    $(id).addEventListener("input", function(){ state[id]=num($(id).value); render(); });
+  });
+  $("lenFilter").addEventListener("change", function(){ state.lenFilter = $("lenFilter").value; render(); });
+
+  $("addRow").addEventListener("click", function(){
+    state.rows.push({w:"",e:"",l:state.lenFilter||"",qty:"",sechoir:"Non",couches:"1C"});
+    render();
+    setTimeout(function(){ var rows=$("tbody").querySelectorAll("tr"); if(rows.length) { var inp=rows[rows.length-1].querySelector("input"); if(inp) inp.focus(); } }, 0);
+  });
+
+  $("reset").addEventListener("click", function(){
+    if(!confirm("Réinitialiser les formats et paramètres ?")) return;
+    state = {diam:400,volige:18,kerf:3,lenFilter:"",rows:defaultRows()};
+    syncInputs(); render();
+  });
+
+  $("print").addEventListener("click", function(){ window.print(); });
+
+  function readPlanning(){
+    try{
+      var o=JSON.parse(localStorage.getItem(PLANNING_KEY)||"null");
+      if(!o || !o.rows) o=JSON.parse(localStorage.getItem(PLANNING_OLD)||"null");
+      return o;
+    }catch(e){ return null; }
+  }
+
+  function totalQty(row){
+    var days=row.days||[];
+    var sum=0;
+    days.forEach(function(d){
+      var v=(d&&d.v!=null)?String(d.v).replace(",",".").trim():"";
+      var n=Number(v); if(isFinite(n)&&n>0) sum+=n;
+    });
+    return sum;
+  }
+
+  $("importPlanning").addEventListener("click", function(){
+    var p=readPlanning();
+    if(!p || !Array.isArray(p.rows) || !p.rows.length){
+      $("status").className="status bad";
+      $("status").textContent="Aucune donnée Planning V2 trouvée dans ce navigateur. Ouvrez Planning de sciage_V2.html une fois, puis réessayez.";
+      return;
+    }
+    if(p.billeD!=null) state.diam = num(p.billeD)||state.diam;
+    if(p.billeV!=null) state.volige = num(p.billeV);
+    var imported=[];
+    p.rows.forEach(function(r){
+      var qty=totalQty(r);
+      var w=r.w, e=r.e, l=r.l;
+      var hasDim = num(w)>0 || num(e)>0 || num(l)>0;
+      if(!hasDim && qty<=0) return;
+      imported.push(normalizeRow({
+        w:w, e:e, l:l, qty:qty>0?String(Math.round(qty)): "",
+        sechoir:r.dry==="Oui"?"Oui":"Non",
+        couches:r.dryc==="2C"?"2C":"1C"
+      }));
+    });
+    if(!imported.length){
+      $("status").className="status bad";
+      $("status").textContent="Le planning a été trouvé, mais aucune ligne exploitable (dimensions/quantités) n’a été détectée.";
+      syncInputs(); render();
+      return;
+    }
+    var grouped=[];
+    imported.forEach(function(r){
+      var key=[r.w,r.e,r.l,r.sechoir,r.couches].join("|");
+      var found=null;
+      for(var i=0;i<grouped.length;i++){
+        var g=grouped[i];
+        if([g.w,g.e,g.l,g.sechoir,g.couches].join("|")===key){ found=g; break; }
+      }
+      if(found){ found.qty = String((num(found.qty)||0) + (num(r.qty)||0)); }
+      else grouped.push(r);
+    });
+    grouped.sort(function(a,b){
+      return num(a.l)-num(b.l) || num(a.w)-num(b.w) || num(a.e)-num(b.e) || (a.sechoir+a.couches).localeCompare(b.sechoir+b.couches);
+    });
+    state.rows = grouped;
+    state.lenFilter = "";
+    syncInputs();
+    render();
+    $("status").className="status";
+    $("status").textContent = "Import Planning V2 : "+grouped.length+" format(s) chargé(s) ("+fmt0(imported.length)+" ligne(s) source). Ø="+fmt0(state.diam)+" mm, volige="+fmt0(state.volige)+" mm.";
+  });
+
+  syncInputs();
+  render();
+})();
+</script>
+</body>
+</html>
+
+
+

@@ -1,0 +1,931 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Plan de sciage — calculateur de débit</title>
+<meta name="description" content="Calculez le nombre de planches par bille, les billes nécessaires et visualisez le plan de sciage.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Mise en page : panneau de saisie à gauche, coupe de la bille et résultats à droite ; une seule colonne sur téléphone. */
+:root {
+  --bg: #eef0ee;
+  --surface: #ffffff;
+  --fg: #1b2420;
+  --muted: #5d6963;
+  --line: #d3d9d5;
+  --accent: #1f6b52;
+  --accent-fg: #ffffff;
+  --log: #e3a766;
+  --log-line: #a8672a;
+  --slab: #7fb26f;
+  --board-a: #5b4b86;
+  --board-b: #6e5c9c;
+  --board-line: #2a2342;
+  --guide: #17566f;
+  --warn: #a2461b;
+  --vol-bg: #5a3a1c;
+  --vol-fg: #fdeedb;
+  --vol-sub: #e0bd92;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131a17;
+    --surface: #1c2521;
+    --fg: #e6ece8;
+    --muted: #9aa8a1;
+    --line: #33403a;
+    --accent: #5fc59f;
+    --accent-fg: #0d1a14;
+    --log: #8a5a2c;
+    --log-line: #c88a4d;
+    --slab: #4d7a42;
+    --board-a: #8a79c2;
+    --board-b: #9e8ed3;
+    --board-line: #14101f;
+    --guide: #6cc0e0;
+    --warn: #f0a07a;
+    --vol-bg: #c98a45;
+    --vol-fg: #1f1408;
+    --vol-sub: #4a3016;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131a17;
+  --surface: #1c2521;
+  --fg: #e6ece8;
+  --muted: #9aa8a1;
+  --line: #33403a;
+  --accent: #5fc59f;
+  --accent-fg: #0d1a14;
+  --log: #8a5a2c;
+  --log-line: #c88a4d;
+  --slab: #4d7a42;
+  --board-a: #8a79c2;
+  --board-b: #9e8ed3;
+  --board-line: #14101f;
+  --guide: #6cc0e0;
+  --warn: #f0a07a;
+  --vol-bg: #c98a45;
+  --vol-fg: #1f1408;
+  --vol-sub: #4a3016;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-block: 20px 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+h1 { font-size: 1.35rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 2px 0 0; font-size: 0.9rem; }
+
+.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.panel h2 { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+
+.fields { display: grid; gap: 12px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--muted); min-width: 0; }
+.inp { display: flex; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.inp:focus-within { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.inp input { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--fg); font-family: var(--font-mono); font-size: 1rem; padding: 9px 4px 9px 10px; outline: none; font-variant-numeric: tabular-nums; }
+.inp span { padding-right: 10px; color: var(--muted); font-family: var(--font-mono); font-size: 0.82rem; }
+.hint { font-size: 0.78rem; color: var(--muted); margin: 0; }
+
+.check { flex-direction: row; align-items: center; gap: 8px; color: var(--fg); font-size: 0.88rem; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+button { font-family: var(--font-body); font-size: 0.85rem; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.three { position: relative; height: min(66vh, 600px); min-height: 380px; border-radius: 6px; overflow: hidden; }
+.three canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.three canvas:active { cursor: grabbing; }
+.three .fail { padding: 16px; color: var(--muted); font-size: 0.88rem; }
+.cin { display: inline-flex; }
+.cin input { width: 66px; flex: none; font-size: 0.9rem; padding: 7px 2px 7px 8px; }
+.cin span { padding-right: 7px; font-size: 0.78rem; }
+.pill { font-family: var(--font-body); font-size: 0.68rem; background: var(--accent); color: var(--accent-fg); border-radius: 10px; padding: 1px 7px; margin-left: 6px; }
+.rowbtns { display: flex; gap: 6px; }
+.rowbtns button { padding: 6px 10px; }
+.measure { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+#mCanvas { display: block; width: 100%; touch-action: none; border-radius: 6px; background: var(--bg); cursor: crosshair; }
+button.seg.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.logvol { background: var(--vol-bg); color: var(--vol-fg); border-radius: 8px; padding: 14px 16px; margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.logvol .lv-k { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; flex: 1 1 100%; }
+.logvol .lv-v { font-family: var(--font-mono); font-size: 2rem; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.logvol .lv-s { font-size: 0.85rem; color: var(--vol-sub); }
+.stat.key { background: var(--accent); border-color: var(--accent); }
+.stat.key .k, .stat.key .v { color: var(--accent-fg); }
+.stat.key .v { font-size: 2.3rem; line-height: 1.1; }
+.stat.key .u { color: var(--accent-fg); opacity: 0.85; }
+.sep { border-top: 1px solid var(--line); margin: 4px 0 0; }
+.sub2 { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0; }
+.order { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.order .stat.hl { border-color: var(--accent); }
+.order .stat.hl .v { color: var(--accent); }
+.status { margin: 12px 0 0; font-size: 0.9rem; }
+.status.bad { color: var(--warn); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 640px) { .stats { grid-template-columns: 1fr 1fr; } .stats .main { grid-column: 1 / -1; } }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.stat .k { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.stat .v { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat.main { background: var(--accent); border-color: var(--accent); }
+.stat.main .k, .stat.main .v { color: var(--accent-fg); }
+.stat.main .v { font-size: 2.3rem; line-height: 1.1; }
+.stat .u { font-size: 0.8rem; color: var(--muted); font-family: var(--font-body); }
+.stat.main .u { color: var(--accent-fg); opacity: 0.85; }
+
+.viz { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.svgbox { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+svg { display: block; width: 100%; height: auto; max-height: 78vh; margin: 0 auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.8rem; color: var(--muted); padding: 4px 4px 0; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--board-line); }
+
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-family: var(--font-mono); }
+tfoot td { font-weight: 600; border-bottom: 0; }
+.msg { color: var(--warn); font-size: 0.88rem; margin: 0; }
+
+svg text { font-family: var(--font-mono); fill: var(--guide); }
+
+/* --- Prise en main : étapes guidées, replis et actions rapides --- */
+.topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.topbar > div:first-child { flex: 1 1 320px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.step { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 4px; }
+.step:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.step > h3 { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+.step > h3 .num { display: inline-grid; place-items: center; width: 21px; height: 21px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0; }
+.inp.invalid { border-color: var(--warn); outline: 2px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+.inp.invalid input { color: var(--warn); }
+.hint.small { font-size: 0.74rem; line-height: 1.35; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 0.76rem; padding: 5px 10px; border-radius: 999px; }
+.chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.advanced { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.advanced > summary, .fold > summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--accent); list-style: none; }
+.advanced > summary::-webkit-details-marker, .fold > summary::-webkit-details-marker { display: none; }
+.advanced > summary::before, .fold > summary::before { content: "+"; display: inline-block; width: 16px; font-family: var(--font-mono); font-weight: 500; }
+.advanced[open] > summary::before, .fold[open] > summary::before { content: "−"; }
+.advanced[open] > summary, .fold[open] > summary { margin-bottom: 12px; }
+.fold { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+.foldbody { padding-top: 2px; }
+.sides { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.sides button { font-family: var(--font-mono); font-size: 0.76rem; padding: 5px 9px; border-radius: 999px; }
+.sides button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--fg); color: var(--surface); padding: 9px 15px; border-radius: 8px; font-size: 0.85rem; box-shadow: 0 8px 24px rgba(0,0,0,.22); z-index: 20; max-width: calc(100vw - 32px); text-align: center; }
+@media print {
+  body { background: #fff; padding: 0; font-size: 12px; }
+  .wrap { max-width: none; }
+  .topbar .actions, .quick, .advanced, .fold > summary, .btns, .rowbtns, .measure, .toast, .legend { display: none !important; }
+  .layout { display: block; }
+  .viz { gap: 12px; }
+  .panel, .stat, .svgbox, .fold { break-inside: avoid; border-color: #bbb; }
+  .svgbox svg { max-height: 60vh; }
+}
+</style>
+
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Plan de sciage</h1>
+      <p class="sub">3 étapes : la bille, la planche, la commande. Les résultats et la coupe se mettent à jour en direct.</p>
+    </div>
+    <div class="actions">
+      <button id="reset" type="button">Réinitialiser</button>
+      <button id="copy" type="button">Copier le résumé</button>
+      <button id="print" type="button">Imprimer</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="panel" aria-label="Paramètres">
+      <h2>Paramètres (mm)</h2>
+      <div class="fields">
+        <div class="step">
+          <h3><span class="num">1</span> La bille</h3>
+          <label for="d">Diamètre (Ø)
+            <span class="inp"><input id="d" type="number" inputmode="decimal" min="10" step="1" value="350"><span>mm</span></span>
+          </label>
+          <div class="row2">
+            <label for="l">Longueur
+              <span class="inp"><input id="l" type="number" inputmode="decimal" min="0.1" step="0.1" value="4"><span>m</span></span>
+            </label>
+            <label for="v">Volige par côté
+              <span class="inp"><input id="v" type="number" inputmode="decimal" min="0" step="1" value="18"><span>mm</span></span>
+            </label>
+          </div>
+          <p class="hint small">La volige est enlevée sur les 4 côtés (haut, bas, gauche, droite) avant le débit. Mettez 0 pour ne rien retirer.</p>
+        </div>
+
+        <div class="step">
+          <h3><span class="num">2</span> La planche</h3>
+          <p class="hint small" style="margin: -4px 0 8px">Un format fréquent, ou saisissez le vôtre ci-dessous.</p>
+          <div class="quick" id="presets" aria-label="Formats fréquents">
+            <button type="button" class="chip" data-w="100" data-e="27">100 × 27</button>
+            <button type="button" class="chip" data-w="80" data-e="18">80 × 18</button>
+            <button type="button" class="chip" data-w="130" data-e="21">130 × 21</button>
+            <button type="button" class="chip" data-w="200" data-e="45">200 × 45</button>
+          </div>
+          <div class="row2" style="margin-top:10px">
+            <label for="w">Largeur
+              <span class="inp"><input id="w" type="number" inputmode="decimal" min="1" step="1" value="100"><span>mm</span></span>
+            </label>
+            <label for="e">Épaisseur
+              <span class="inp"><input id="e" type="number" inputmode="decimal" min="1" step="1" value="27"><span>mm</span></span>
+            </label>
+          </div>
+          <div class="btns" style="margin-top:10px"><button id="swap" type="button">Poser la planche sur chant</button></div>
+          <p class="hint small" id="orientHint" style="margin-top:8px"></p>
+        </div>
+
+        <div class="step">
+          <h3><span class="num">3</span> La commande</h3>
+          <div class="row2">
+            <label for="need">Planches nécessaires
+              <span class="inp"><input id="need" type="number" inputmode="numeric" min="0" step="1" value="1000"><span>pcs</span></span>
+            </label>
+            <label for="avail">Billes en stock
+              <span class="inp"><input id="avail" type="number" inputmode="numeric" min="0" step="1" value="0"><span>billes</span></span>
+            </label>
+          </div>
+          <p class="hint small">Toutes les billes sont considérées identiques à celle du plan.</p>
+        </div>
+
+        <details class="advanced" id="adv">
+          <summary>Réglages avancés (trait de scie, placement)</summary>
+          <div class="fields" style="margin-top:12px">
+            <label for="k">Trait de scie (perte)
+              <span class="inp"><input id="k" type="number" inputmode="decimal" min="0" step="0.5" value="3"><span>mm</span></span>
+            </label>
+            <p class="hint small">Largeur de lame perdue à chaque coupe. 2 à 3 mm sont courants.</p>
+            <label class="check" for="auto"><input id="auto" type="checkbox" checked> Placer les rangs au mieux</label>
+            <label id="offsetBox" for="off" hidden>Décalage des rangs : <b id="offVal" style="color:var(--fg);font-family:var(--font-mono)">0</b> mm
+              <input id="off" type="range" min="0" max="100" step="1" value="0">
+            </label>
+          </div>
+        </details>
+        <p id="msg" class="msg" hidden aria-live="polite"></p>
+      </div>
+    </section>
+
+    <div class="viz">
+      <div class="stats">
+        <div class="stat"><div class="k">Planches par bille</div><div class="v" id="sTotal">0</div><div class="u" id="sSize"></div></div>
+        <div class="stat"><div class="k">Rangs de planches</div><div class="v" id="sCols">0</div><div class="u">colonnes verticales</div></div>
+        <div class="stat"><div class="k">Rendement bois</div><div class="v" id="sYield">0</div><div class="u">% du volume bille</div></div>
+      </div>
+
+      <section class="panel" aria-label="Billes à scier">
+        <h2>Billes pour le format affiché</h2>
+        <div class="order">
+          <div class="stat key"><div class="k">Billes nécessaires</div><div class="v" id="oNeed">0</div><div class="u">pour la commande</div></div>
+          <div class="stat"><div class="k">Billes disponibles</div><div class="v" id="oAvail">0</div><div class="u">en stock</div></div>
+          <div class="stat" id="oGapBox"><div class="k" id="oGapK">Il manque</div><div class="v" id="oGap">0</div><div class="u">billes</div></div>
+          <div class="stat"><div class="k">Volume de la commande</div><div class="v" id="oVol">0</div><div class="u">m³ de planches</div></div>
+          <div class="stat"><div class="k">Planches avec le stock</div><div class="v" id="oMade">0</div><div class="u" id="oMadeU"></div></div>
+        </div>
+        <div class="logvol"><div class="lv-k">Volume de billes à prévoir</div><div class="lv-v"><span id="oLogVol">0</span> m³</div><div class="lv-s" id="oLogVolS"></div></div>
+        <p class="status" id="oStatus" aria-live="polite"></p>
+      </section>
+
+      <details class="fold" id="cmpFold">
+        <summary>Comparer d'autres formats de planche</summary>
+        <div class="foldbody">
+        <p class="hint" style="margin:0 0 10px">Même bille, même longueur, mêmes voliges. Chaque ligne donne le nombre de planches par bille et les billes à prévoir pour sa quantité. Les valeurs sont des exemples à remplacer. Une bille est sciée dans un seul format.</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Largeur</th><th>Épaisseur</th><th>Quantité</th><th class="num">Volume m³</th><th class="num">Par bille</th><th class="num">Billes</th><th class="num">Rendement</th><th></th></tr></thead>
+            <tbody id="cmpBody"></tbody>
+            <tfoot><tr><td colspan="3">Total</td><td class="num" id="cmpVol">0</td><td></td><td class="num" id="cmpTot">0</td><td colspan="2"></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="btns" style="margin-top:10px"><button id="cmpAdd" type="button">Ajouter un format</button></div>
+        <div class="logvol"><div class="lv-k">Volume de billes à prévoir, tous formats</div><div class="lv-v"><span id="cmpLogVol">0</span> m³</div><div class="lv-s" id="cmpLogVolS"></div></div>
+        <p class="status" id="cmpStatus" aria-live="polite"></p>
+        </div>
+      </details>
+
+      <div class="svgbox">
+        <svg id="svg" viewBox="0 0 100 100" role="img" aria-label="Coupe transversale de la bille avec les planches"></svg>
+        <div class="legend">
+          <span><i style="background:var(--log)"></i>Bille</span>
+          <span><i style="background:var(--slab)"></i>Voliges</span>
+          <span><i style="background:var(--board-a)"></i>Planches</span>
+        </div>
+      </div>
+
+      <details class="fold" id="mFold">
+        <summary>Mesurer sur une photo (optionnel)</summary>
+        <div class="foldbody">
+        <div class="btns">
+          <button id="shotCamBtn" type="button">Prendre une photo</button>
+          <button id="shotPickBtn" type="button">Choisir une photo</button>
+          <input id="shotCam" type="file" accept="image/*" capture="environment" hidden>
+          <input id="shotPick" type="file" accept="image/*" hidden>
+        </div>
+        <p class="hint" style="margin-top:8px">Photographiez le bout de la bille avec un objet de longueur connue posé contre elle (mètre ruban, règle, carte bancaire de 85,6 mm). Tenez le téléphone bien en face, au même niveau que le bout de la bille.</p>
+        <div class="measure" id="mBox" hidden>
+          <div class="btns">
+            <button id="mRef" type="button" class="seg on">1. Référence</button>
+            <button id="mObj" type="button" class="seg">2. Mesure</button>
+          </div>
+          <label for="refLen">Longueur réelle de la référence
+            <span class="inp"><input id="refLen" type="number" inputmode="decimal" min="1" step="1" value="1000"><span>mm</span></span>
+          </label>
+          <canvas id="mCanvas" aria-label="Photo à mesurer"></canvas>
+          <div class="sides" id="sides" aria-label="Côtés mesurés, cliquez pour choisir"></div>
+          <p class="hint small">Cliquez sur un côté mesuré pour choisir la valeur envoyée aux paramètres.</p>
+          <p class="status" id="mInfo" aria-live="polite"></p>
+          <div class="btns">
+            <button id="toD" type="button" disabled>Utiliser pour la largeur de bille</button>
+            <button id="toW" type="button" disabled>Utiliser pour la largeur planche</button>
+            <button id="toE" type="button" disabled>Utiliser pour l'épaisseur planche</button>
+            <button id="mUndo" type="button">Annuler le dernier point</button>
+            <button id="mClose" type="button" disabled>Fermer la forme</button>
+            <button id="mReset" type="button">Tout effacer</button>
+          </div>
+        </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { flat: true }, last = null;
+
+  function num(id, fallback) {
+    var x = parseFloat($(id).value);
+    return isFinite(x) ? x : fallback;
+  }
+
+  // Compte les planches pour un décalage donné de la grille de rangs.
+  function layout(P, o) {
+    var R = P.D / 2, pitch = P.W + P.K;
+    var Hb = P.V > 0 ? R - P.V : R;
+    var cols = [], total = 0;
+    if (Hb <= 0) return { cols: cols, total: 0 };
+    for (var x0 = -Hb + o; x0 + P.W <= Hb + 1e-9; x0 += pitch) {
+      var xm = Math.max(Math.abs(x0), Math.abs(x0 + P.W));
+      var n = 0, u = 0;
+      if (xm < R) {
+        var h = Math.sqrt(R * R - xm * xm);
+        u = Math.min(h, Hb);
+        n = Math.floor((2 * u + P.K) / (P.E + P.K) + 1e-9);
+      }
+      if (n > 0) { cols.push({ x0: x0, n: n }); total += n; }
+    }
+    return { cols: cols, total: total };
+  }
+
+  function asym(P, L) {
+    if (!L.cols.length) return 0;
+    var Hb = P.V > 0 ? P.D / 2 - P.V : P.D / 2;
+    var first = L.cols[0].x0 + Hb;
+    var last = Hb - (L.cols[L.cols.length - 1].x0 + P.W);
+    return Math.abs(first - last);
+  }
+
+  function best(P) {
+    var pitch = P.W + P.K, bestL = null, bestO = 0, bestA = 0;
+    var step = Math.max(0.5, pitch / 300);
+    for (var o = 0; o < pitch; o += step) {
+      var L = layout(P, o), a = asym(P, L);
+      if (!bestL || L.total > bestL.total || (L.total === bestL.total && a < bestA - 1e-9)) {
+        bestL = L; bestO = o; bestA = a;
+      }
+    }
+    return { L: bestL, o: bestO };
+  }
+
+  function fmt(x, d) { return x.toLocaleString("fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d }); }
+  function fmt0(x) { return Math.round(Number(x) || 0).toLocaleString("fr-FR"); }
+  function r1(x) { return Math.round(x * 10) / 10; }
+
+  function mark(id, ok) {
+    var el = $(id), box = el && el.closest(".inp");
+    if (box) box.classList.toggle("invalid", !ok);
+    if (el) el.setAttribute("aria-invalid", ok ? "false" : "true");
+  }
+
+  function render() {
+    last = null;
+    var rawV = num("v", 0), rawK = num("k", 0);
+    var D = num("d", 0), Win = num("w", 0), Ein = num("e", 0), V = Math.max(0, rawV),
+        K = Math.max(0, rawK), Len = num("l", 0), rawNeed = num("need", 0), rawAvail = num("avail", 0);
+    var W = state.flat ? Win : Ein, E = state.flat ? Ein : Win;
+    $("swap").textContent = state.flat ? "Poser la planche sur chant" : "Poser la planche à plat";
+    $("orientHint").textContent = state.flat
+      ? "Largeur " + r1(Win) + " mm à plat, épaisseur " + r1(Ein) + " mm en hauteur."
+      : "Sur chant : largeur " + r1(Ein) + " mm à plat, épaisseur " + r1(Win) + " mm en hauteur.";
+    Array.prototype.forEach.call($("presets").querySelectorAll("button"), function (b) {
+      b.classList.toggle("on", state.flat && +b.getAttribute("data-w") === Win && +b.getAttribute("data-e") === Ein);
+    });
+    mark("d", D > 0); mark("l", Len > 0); mark("w", Win > 0); mark("e", Ein > 0);
+    mark("v", rawV >= 0 && rawV * 2 < D && D > 0); mark("k", rawK >= 0);
+    mark("need", rawNeed >= 0); mark("avail", rawAvail >= 0);
+    var msg = $("msg");
+    if (!(D > 0) || !(W > 0) || !(E > 0)) {
+      msg.hidden = false; msg.textContent = "Renseignez la bille et la planche (valeurs supérieures à 0).";
+      return;
+    }
+    var P = { D: D, W: W, E: E, V: V, K: K };
+    var pitch = W + K, auto = $("auto").checked, o, L;
+    $("offsetBox").hidden = auto;
+    $("off").max = String(Math.ceil(pitch));
+    if (auto) {
+      var b = best(P); L = b.L; o = b.o;
+      $("off").value = String(Math.round(o));
+    } else {
+      o = Math.min(num("off", 0), pitch);
+      L = layout(P, o);
+    }
+    $("offVal").textContent = String(Math.round(o));
+
+    var warn = "";
+    if (V * 2 >= D) warn = "La volige est trop épaisse pour cette bille.";
+    else if (W > D) warn = "La planche est plus large que la bille.";
+    else if (L.total === 0) warn = "Aucune planche de cette taille ne rentre dans cette bille.";
+    msg.hidden = !warn; msg.textContent = warn;
+
+    // Résultats
+    var vol = L.total * (W / 1000) * (E / 1000) * Len;
+    var logVol = Math.PI * Math.pow(D / 2000, 2) * Len;
+    $("sTotal").textContent = fmt0(L.total);
+    $("sSize").textContent = "de " + r1(Win) + " × " + r1(Ein) + " mm" + (state.flat ? "" : ", sur chant");
+    $("sCols").textContent = fmt0(L.cols.length);
+    $("sYield").textContent = logVol > 0 ? fmt(vol / logVol * 100, 1) : "0";
+
+    // Commande et stock
+    var need = Math.max(0, Math.floor(rawNeed)), avail = Math.max(0, Math.floor(rawAvail)),
+        per = L.total;
+    var st = $("oStatus"), perLogM3 = Math.PI * Math.pow(D / 2000, 2) * Len;
+    $("oVol").textContent = fmt(need * (W / 1000) * (E / 1000) * Len, 3);
+    if (per > 0) {
+      var logsNeed = Math.ceil(need / per);
+      var made = avail * per;
+      var gap = logsNeed - avail;
+      var pl = function (n) { return fmt0(n) + " bille" + (n > 1 ? "s" : ""); };
+      $("oNeed").textContent = fmt0(logsNeed);
+      $("oLogVol").textContent = fmt(logsNeed * perLogM3, 2);
+      $("oLogVolS").textContent = pl(logsNeed) + " × " + fmt(perLogM3, 3) + " m³ (Ø " + r1(D) + " mm, " + fmt(Len, 2) + " m)";
+      $("oAvail").textContent = fmt0(avail);
+      $("oMade").textContent = fmt0(made);
+      $("oMadeU").textContent = fmt0(avail) + " × " + fmt0(per) + " planches";
+      $("oGapK").textContent = gap > 0 ? "Il manque" : "En trop";
+      $("oGap").textContent = fmt0(Math.abs(gap));
+      $("oGapBox").className = gap > 0 ? "stat hl" : "stat";
+      if (gap > 0) {
+        st.className = "status bad";
+        st.textContent = "Il faut " + pl(logsNeed) + " pour " + fmt0(need) + " planches (" + fmt0(per) + " par bille). Avec " + pl(avail) + ", il en manque " + fmt0(gap) + " pour finir le sciage.";
+      } else {
+        st.className = "status";
+        st.textContent = "Il faut " + pl(logsNeed) + " pour " + fmt0(need) + " planches (" + fmt0(per) + " par bille). Votre stock suffit" + (gap < 0 ? ", " + pl(-gap) + " en trop." : " exactement.");
+      }
+      last = { per: per, logsNeed: logsNeed, logVol: logsNeed * perLogM3, gap: gap, vol: vol, yield: vol / logVol * 100 };
+    } else {
+      $("oLogVol").textContent = "–"; $("oLogVolS").textContent = ""; $("oNeed").textContent = "–"; $("oAvail").textContent = fmt0(avail); $("oMade").textContent = "0";
+      $("oMadeU").textContent = ""; $("oGap").textContent = "–"; $("oGapBox").className = "stat";
+      st.className = "status bad"; st.textContent = "Aucune planche ne sort de cette bille, le calcul n'est pas possible.";
+      last = { per: 0, logsNeed: 0, logVol: 0, gap: 0, vol: 0, yield: 0 };
+    }
+
+    renderCompare(P, avail, Len > 0 ? Len : 0);
+    draw(P, L);
+  }
+
+  function draw(P, L) {
+    var R = P.D / 2, pad = P.D * 0.16, Hb = P.V > 0 ? R - P.V : R;
+    var fs = P.D * 0.028, sw = P.D * 0.0035;
+    var vx = -R - pad, vy = -R - pad * 0.7, vw = P.D + pad * 2, vh = P.D + pad * 1.7;
+    var s = "";
+    s += '<defs><clipPath id="clipC"><circle cx="0" cy="0" r="' + R + '"/></clipPath></defs>';
+    s += '<circle cx="0" cy="0" r="' + R + '" fill="var(--log)" stroke="var(--log-line)" stroke-width="' + sw * 2 + '"/>';
+    if (P.V > 0 && Hb > 0) {
+      s += '<g clip-path="url(#clipC)" fill="var(--slab)" opacity="0.9">' +
+           '<rect x="' + -R + '" y="' + -R + '" width="' + P.D + '" height="' + P.V + '"/>' +
+           '<rect x="' + -R + '" y="' + Hb + '" width="' + P.D + '" height="' + P.V + '"/>' +
+           '<rect x="' + -R + '" y="' + -R + '" width="' + P.V + '" height="' + P.D + '"/>' +
+           '<rect x="' + Hb + '" y="' + -R + '" width="' + P.V + '" height="' + P.D + '"/></g>';
+    }
+    // planches
+    L.cols.forEach(function (c, i) {
+      var tot = c.n * P.E + (c.n - 1) * P.K;
+      var y0 = -tot / 2;
+      var fill = i % 2 ? "var(--board-b)" : "var(--board-a)";
+      var g = '<g fill="' + fill + '" stroke="var(--board-line)" stroke-width="' + sw + '">';
+      for (var j = 0; j < c.n; j++) {
+        g += '<rect x="' + r1(c.x0) + '" y="' + r1(y0 + j * (P.E + P.K)) + '" width="' + P.W + '" height="' + P.E + '"/>';
+      }
+      s += g + '</g>';
+    });
+    // repères de volige
+    var ext = pad * 0.75;
+    if (P.V > 0 && Hb > 0) {
+      var dash = (P.D * 0.02) + " " + (P.D * 0.014);
+      [-Hb, Hb].forEach(function (y) {
+        s += '<line x1="' + (-R - ext) + '" x2="' + (R + ext) + '" y1="' + y + '" y2="' + y + '" stroke="var(--guide)" stroke-width="' + sw * 1.2 + '" stroke-dasharray="' + dash + '"/>';
+      });
+      [-Hb, Hb].forEach(function (x) {
+        s += '<line x1="' + x + '" x2="' + x + '" y1="' + (-R - ext) + '" y2="' + (R + ext) + '" stroke="var(--guide)" stroke-width="' + sw * 1.2 + '" stroke-dasharray="' + dash + '"/>';
+      });
+      // cote de la volige (haut, à droite)
+      var ax = R + ext * 0.55, t = pad * 0.08;
+      s += '<line x1="' + ax + '" x2="' + ax + '" y1="' + -R + '" y2="' + -Hb + '" stroke="var(--guide)" stroke-width="' + sw * 1.2 + '"/>' +
+           '<line x1="' + (ax - t) + '" x2="' + (ax + t) + '" y1="' + -R + '" y2="' + -R + '" stroke="var(--guide)" stroke-width="' + sw * 1.2 + '"/>' +
+           '<line x1="' + (ax - t) + '" x2="' + (ax + t) + '" y1="' + -Hb + '" y2="' + -Hb + '" stroke="var(--guide)" stroke-width="' + sw * 1.2 + '"/>' +
+           '<text x="' + (ax + t * 1.6) + '" y="' + (-R + P.V / 2 + fs * 0.35) + '" font-size="' + fs + '">Volige ' + r1(P.V) + ' mm</text>';
+    }
+    // cote du diamètre (bas)
+    var by = R + pad * 0.5, tt = pad * 0.08;
+    s += '<line x1="' + -R + '" x2="' + R + '" y1="' + by + '" y2="' + by + '" stroke="var(--guide)" stroke-width="' + sw * 1.2 + '"/>' +
+         '<line x1="' + -R + '" x2="' + -R + '" y1="' + (by - tt) + '" y2="' + (by + tt) + '" stroke="var(--guide)" stroke-width="' + sw * 1.2 + '"/>' +
+         '<line x1="' + R + '" x2="' + R + '" y1="' + (by - tt) + '" y2="' + (by + tt) + '" stroke="var(--guide)" stroke-width="' + sw * 1.2 + '"/>' +
+         '<text x="0" y="' + (by + fs * 1.5) + '" font-size="' + fs + '" text-anchor="middle">Largeur bille ' + r1(P.D) + ' mm</text>';
+    var svg = $("svg");
+    svg.setAttribute("viewBox", [r1(vx), r1(vy), r1(vw), r1(vh + fs * 2)].join(" "));
+    svg.innerHTML = s;
+  }
+
+  // Comparaison de formats
+  var cmpRows = [{ w: 80, e: 15, n: 500 }, { w: 130, e: 21, n: 300 }, { w: 80, e: 18, n: 500 }];
+
+  function buildCmp() {
+    var h = "";
+    cmpRows.forEach(function (r, i) {
+      var cell = function (f, v, u) {
+        return '<td><span class="inp cin"><input data-f="' + f + '" type="number" inputmode="decimal" min="0" step="1" value="' + v + '" aria-label="' + f + ' ligne ' + (i + 1) + '"><span>' + u + '</span></span></td>';
+      };
+      h += '<tr data-i="' + i + '">' + cell("w", r.w, "mm") + cell("e", r.e, "mm") + cell("n", r.n, "pcs") +
+           '<td class="num" data-o="vol">0</td><td class="num" data-o="per">0</td><td class="num" data-o="logs">0</td><td class="num" data-o="yield">0</td>' +
+           '<td><div class="rowbtns"><button type="button" data-act="see">Voir</button><button type="button" data-act="del" aria-label="Supprimer la ligne">×</button></div></td></tr>';
+    });
+    $("cmpBody").innerHTML = h;
+  }
+
+  function renderCompare(P, avail, len) {
+    var rows = $("cmpBody").children, total = 0, totVol = 0, bad = false, bestY = 0, bestI = -1, res = [];
+    cmpRows.forEach(function (r, i) {
+      var n = Math.max(0, Math.floor(r.n || 0)), o = { per: 0, logs: 0, y: 0 };
+      o.vol = n * r.w * r.e / 1e6 * len; totVol += o.vol;
+      if (r.w > 0 && r.e > 0) {
+        var b = best({ D: P.D, W: r.w, E: r.e, V: P.V, K: P.K });
+        o.per = b.L.total;
+        o.y = o.per * r.w * r.e / (Math.PI * P.D * P.D / 4) * 100;
+      }
+      o.logs = o.per > 0 ? Math.ceil(n / o.per) : (n > 0 ? NaN : 0);
+      if (isNaN(o.logs)) bad = true; else total += o.logs;
+      if (o.y > bestY + 1e-9) { bestY = o.y; bestI = i; }
+      res.push(o);
+    });
+    res.forEach(function (o, i) {
+      var tr = rows[i]; if (!tr) return;
+      tr.querySelector('[data-o="vol"]').textContent = fmt(o.vol, 3);
+      tr.querySelector('[data-o="per"]').textContent = fmt0(o.per);
+      tr.querySelector('[data-o="logs"]').textContent = isNaN(o.logs) ? "–" : fmt0(o.logs);
+      tr.querySelector('[data-o="yield"]').innerHTML = fmt(o.y, 1) + " %" + (i === bestI && res.length > 1 ? '<span class="pill">max</span>' : "");
+    });
+    $("cmpVol").textContent = fmt(totVol, 3) + " m³";
+    $("cmpTot").textContent = bad ? "–" : fmt0(total);
+    var lv = Math.PI * Math.pow(P.D / 2000, 2) * len;
+    $("cmpLogVol").textContent = bad ? "–" : fmt(total * lv, 2);
+    $("cmpLogVolS").textContent = bad ? "" : fmt0(total) + " bille" + (total > 1 ? "s" : "") + " × " + fmt(lv, 3) + " m³";
+    var st = $("cmpStatus"), pl = function (n) { return fmt0(n) + " bille" + (n > 1 ? "s" : ""); };
+    if (!cmpRows.length) { st.className = "status"; st.textContent = "Ajoutez un format pour comparer."; }
+    else if (bad) { st.className = "status bad"; st.textContent = "Un des formats ne rentre pas dans cette bille."; }
+    else if (total > avail) { st.className = "status bad"; st.textContent = "Il faut " + pl(total) + " pour tous les formats. Avec " + pl(avail) + " en stock, il en manque " + (total - avail) + "."; }
+    else { st.className = "status"; st.textContent = "Il faut " + pl(total) + " pour tous les formats. Votre stock de " + pl(avail) + " suffit" + (avail > total ? ", " + pl(avail - total) + " en trop." : " exactement."); }
+  }
+
+  $("cmpBody").addEventListener("input", function (e) {
+    var tr = e.target.closest("tr"), f = e.target.getAttribute("data-f");
+    if (!tr || !f) return;
+    var v = parseFloat(e.target.value);
+    cmpRows[+tr.getAttribute("data-i")][f] = isFinite(v) ? v : 0;
+    render();
+  });
+  $("cmpBody").addEventListener("click", function (e) {
+    var btn = e.target.closest("button"); if (!btn) return;
+    var i = +btn.closest("tr").getAttribute("data-i"), act = btn.getAttribute("data-act");
+    if (act === "del") { cmpRows.splice(i, 1); buildCmp(); render(); }
+    if (act === "see") {
+      var r = cmpRows[i];
+      $("w").value = r.w; $("e").value = r.e; $("need").value = r.n; state.flat = true;
+      render();
+      $("svg").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+  $("cmpAdd").addEventListener("click", function () { cmpRows.push({ w: 100, e: 25, n: 0 }); buildCmp(); render(); });
+  buildCmp();
+
+  // Actions rapides : presets, remise à zéro, copie, impression
+  var DEFAULTS = { d: 400, l: 4, v: 18, w: 100, e: 27, need: 1000, avail: 30, k: 0, off: 0 };
+  var CMP_DEFAULT = [{ w: 80, e: 15, n: 500 }, { w: 130, e: 21, n: 300 }, { w: 80, e: 18, n: 500 }];
+
+  function toast(text) {
+    var el = document.querySelector(".toast");
+    if (!el) { el = document.createElement("div"); el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.textContent = text; el.hidden = false;
+    if (el._timer) clearTimeout(el._timer);
+    el._timer = setTimeout(function () { el.hidden = true; }, 2400);
+  }
+
+  $("presets").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-w]");
+    if (!b) return;
+    $("w").value = b.getAttribute("data-w"); $("e").value = b.getAttribute("data-e");
+    state.flat = true; render();
+  });
+
+  $("reset").addEventListener("click", function () {
+    Object.keys(DEFAULTS).forEach(function (id) { $(id).value = DEFAULTS[id]; });
+    $("auto").checked = true;
+    state.flat = true;
+    cmpRows = CMP_DEFAULT.map(function (r) { return { w: r.w, e: r.e, n: r.n }; });
+    buildCmp(); render(); toast("Valeurs de départ restaurées.");
+  });
+
+  function summaryText() {
+    if (!last) return "Plan de sciage : renseignez d'abord une bille et une planche valides.";
+    var lines = [
+      "PLAN DE SCIAGE",
+      "Bille : Ø " + r1(num("d", 0)) + " mm × " + fmt(num("l", 0), 2) + " m" + (num("v", 0) > 0 ? ", volige " + r1(num("v", 0)) + " mm/côté" : ""),
+      "Planche : " + r1(num("w", 0)) + " × " + r1(num("e", 0)) + " mm" + (state.flat ? " à plat" : " sur chant") + ", trait de scie " + r1(num("k", 0)) + " mm",
+      "Par bille : " + fmt0(last.per) + " planches sur " + fmt0($("sCols").textContent.replace(/[^\d]/g, "")) + " rangs — rendement " + fmt(last.yield, 1) + " %",
+      "Commande : " + fmt0(num("need", 0)) + " planches → " + fmt0(last.logsNeed) + " billes à prévoir (" + fmt(last.logVol, 2) + " m³ de bois rond)",
+      "Stock : " + fmt0(num("avail", 0)) + " billes — " + $("oStatus").textContent
+    ];
+    return lines.join("\n");
+  }
+
+  $("copy").addEventListener("click", function () {
+    var txt = summaryText();
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast("Résumé copié dans le presse-papiers."); }
+      catch (err) { toast("Copie impossible : utilisez l'impression ou une capture."); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { toast("Résumé copié dans le presse-papiers."); }, fallback);
+    } else fallback();
+  });
+
+  $("print").addEventListener("click", function () { window.print(); });
+
+  // Mesure par photo : étalonnage sur une référence, puis chaîne de points avec longueur par côté
+  var M = { img: null, nw: 1, nh: 1, w: 300, h: 200, dpr: 1, ref: [], obj: [], closed: false, mode: "ref", drag: -1, val: 0, segs: [], sel: -1, area: 0, per: 0, k: 0 };
+  var ORANGE = "#f59e0b", ORANGE_D = "#b45309", PURPLE = "#6366f1", BLUE = "#0ea5e9";
+
+  function px(a, b) { return Math.hypot((a.x - b.x) * M.nw, (a.y - b.y) * M.nh); }
+
+  function mFit() {
+    if (!M.img) return;
+    var cv = $("mCanvas"), w = cv.parentNode.clientWidth || 300, h = Math.round(w * M.nh / M.nw);
+    M.dpr = window.devicePixelRatio || 1; M.w = w; M.h = h;
+    cv.style.height = h + "px";
+    cv.width = Math.round(w * M.dpr); cv.height = Math.round(h * M.dpr);
+    mDraw();
+  }
+
+  function pill(c, x, y, text, color, angle) {
+    c.save();
+    c.translate(x, y);
+    if (angle !== undefined) {
+      if (angle > Math.PI / 2) angle -= Math.PI;
+      if (angle < -Math.PI / 2) angle += Math.PI;
+      c.rotate(angle);
+    }
+    c.font = "600 13px " + (getComputedStyle(document.documentElement).getPropertyValue("--font-body") || "sans-serif");
+    var w = c.measureText(text).width + 16, h = 22, r = 11;
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(-w / 2 + r, -h / 2); c.lineTo(w / 2 - r, -h / 2); c.arc(w / 2 - r, 0, r, -Math.PI / 2, Math.PI / 2);
+    c.lineTo(-w / 2 + r, h / 2); c.arc(-w / 2 + r, 0, r, Math.PI / 2, Math.PI * 1.5);
+    c.closePath(); c.fill();
+    c.fillStyle = "#ffffff"; c.textBaseline = "middle"; c.textAlign = "center";
+    c.fillText(text, 0, 1);
+    c.restore();
+  }
+
+  function dot(c, p, color) {
+    c.beginPath(); c.arc(p.x * M.w, p.y * M.h, 7, 0, Math.PI * 2);
+    c.fillStyle = color; c.fill(); c.lineWidth = 2; c.strokeStyle = "#ffffff"; c.stroke();
+  }
+
+  function fmtLen(mm) { return mm >= 1000 ? fmt(mm / 1000, 2) + " m" : fmt(mm, 0) + " mm"; }
+
+  function mDraw() {
+    if (!M.img) return;
+    var cv = $("mCanvas"), c = cv.getContext("2d");
+    c.setTransform(M.dpr, 0, 0, M.dpr, 0, 0);
+    c.clearRect(0, 0, M.w, M.h);
+    c.drawImage(M.img, 0, 0, M.w, M.h);
+    var X = function (p) { return p.x * M.w; }, Y = function (p) { return p.y * M.h; };
+
+    // référence
+    if (M.ref.length === 2) {
+      c.lineWidth = 3; c.strokeStyle = BLUE; c.setLineDash([8, 6]);
+      c.beginPath(); c.moveTo(X(M.ref[0]), Y(M.ref[0])); c.lineTo(X(M.ref[1]), Y(M.ref[1])); c.stroke(); c.setLineDash([]);
+    }
+    M.ref.forEach(function (p) { dot(c, p, BLUE); });
+    var refMm = parseFloat($("refLen").value);
+    if (M.ref.length === 2) {
+      pill(c, (X(M.ref[0]) + X(M.ref[1])) / 2, (Y(M.ref[0]) + Y(M.ref[1])) / 2, "Réf. " + (refMm > 0 ? fmtLen(refMm) : "?"), BLUE,
+           Math.atan2(Y(M.ref[1]) - Y(M.ref[0]), X(M.ref[1]) - X(M.ref[0])));
+    }
+
+    // surface remplie
+    var o = M.obj;
+    if (M.closed && o.length >= 3) {
+      c.beginPath(); c.moveTo(X(o[0]), Y(o[0]));
+      for (var i = 1; i < o.length; i++) c.lineTo(X(o[i]), Y(o[i]));
+      c.closePath(); c.fillStyle = "rgba(245,158,11,0.28)"; c.fill();
+    }
+    // côtés
+    if (o.length >= 2) {
+      c.lineWidth = 3; c.strokeStyle = ORANGE; c.lineJoin = "round";
+      c.beginPath(); c.moveTo(X(o[0]), Y(o[0]));
+      for (var j = 1; j < o.length; j++) c.lineTo(X(o[j]), Y(o[j]));
+      if (M.closed && o.length >= 3) c.closePath();
+      c.stroke();
+    }
+    o.forEach(function (p) { dot(c, p, ORANGE); });
+    M.segs.forEach(function (sg, i) {
+      var a = o[sg.a], b = o[sg.b];
+      pill(c, (X(a) + X(b)) / 2, (Y(a) + Y(b)) / 2, (i === M.sel ? "✓ " : "") + fmtLen(sg.mm), i === M.sel ? "#0f766e" : ORANGE_D, Math.atan2(Y(b) - Y(a), X(b) - X(a)));
+    });
+    // résumé au centre de la forme
+    if (M.closed && o.length >= 3 && M.k > 0) {
+      var cx = 0, cy = 0; o.forEach(function (p) { cx += X(p); cy += Y(p); }); cx /= o.length; cy /= o.length;
+      pill(c, cx, cy - 14, "S = " + fmt(M.area / 1e6, 3) + " m²", PURPLE);
+      pill(c, cx, cy + 14, "P = " + fmtLen(M.per), PURPLE);
+    }
+  }
+
+  function mUpdate() {
+    var refMm = parseFloat($("refLen").value), info = $("mInfo"), o = M.obj;
+    var refOk = M.ref.length === 2 && isFinite(refMm) && refMm > 0 && px(M.ref[0], M.ref[1]) > 0;
+    M.k = refOk ? refMm / px(M.ref[0], M.ref[1]) : 0;
+    M.segs = []; M.val = 0; M.area = 0; M.per = 0;
+    if (M.k > 0) {
+      for (var i = 0; i < o.length - 1; i++) M.segs.push({ a: i, b: i + 1, mm: px(o[i], o[i + 1]) * M.k });
+      if (M.closed && o.length >= 3) M.segs.push({ a: o.length - 1, b: 0, mm: px(o[o.length - 1], o[0]) * M.k });
+      M.segs.forEach(function (sg) { M.per += sg.mm; });
+      if (M.closed && o.length >= 3) {
+        var a2 = 0;
+        for (var j = 0; j < o.length; j++) {
+          var p = o[j], q = o[(j + 1) % o.length];
+          a2 += (p.x * M.nw) * (q.y * M.nh) - (q.x * M.nw) * (p.y * M.nh);
+        }
+        M.area = Math.abs(a2) / 2 * M.k * M.k;
+      }
+      if (M.segs.length) {
+        if (M.sel < 0 || M.sel >= M.segs.length) M.sel = M.segs.length - 1;
+        M.val = M.segs[M.sel].mm;
+      }
+    }
+    if (!M.segs.length) { M.sel = -1; M.val = 0; }
+    var sideBox = $("sides");
+    sideBox.innerHTML = M.segs.map(function (sg, i) {
+      return '<button type="button" data-i="' + i + '" class="' + (i === M.sel ? "on" : "") + '">Côté ' + (i + 1) + ' · ' + fmtLen(sg.mm) + '</button>';
+    }).join("");
+    info.className = "status";
+    if (!refOk) info.textContent = "Étape 1 : placez les deux points aux extrémités de l'objet de longueur connue, puis saisissez sa longueur.";
+    else if (!M.segs.length) info.textContent = "Référence réglée. Étape 2 : touchez « 2. Mesure » puis posez les points sur ce que vous mesurez.";
+    else info.textContent = "Côté choisi " + (M.sel + 1) + "/" + M.segs.length + " : " + fmtLen(M.val) + (M.segs.length > 1 ? ". Périmètre : " + fmtLen(M.per) : "") + (M.closed ? ". Surface : " + fmt(M.area / 1e6, 3) + " m²" : "") + ".";
+    ["toD", "toW", "toE"].forEach(function (id) { $(id).disabled = !(M.val > 0); });
+    $("mClose").disabled = !(o.length >= 3);
+    $("mClose").textContent = M.closed ? "Rouvrir la forme" : "Fermer la forme";
+    mDraw();
+  }
+
+  function setMode(m) {
+    M.mode = m;
+    $("mRef").className = "seg" + (m === "ref" ? " on" : "");
+    $("mObj").className = "seg" + (m === "obj" ? " on" : "");
+  }
+
+  function loadShot(file) {
+    if (!file) return;
+    var im = new Image();
+    im.onload = function () {
+      M.img = im; M.nw = im.naturalWidth || 1; M.nh = im.naturalHeight || 1;
+      M.ref = []; M.obj = []; M.closed = false; M.val = 0; M.sel = -1;
+      $("mBox").hidden = false;
+      setMode("ref"); mFit(); mUpdate();
+      $("mBox").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    im.onerror = function () { $("mBox").hidden = false; $("mInfo").className = "status bad"; $("mInfo").textContent = "Cette photo n'a pas pu être ouverte."; };
+    im.src = URL.createObjectURL(file);
+  }
+
+  $("shotCamBtn").addEventListener("click", function () { $("shotCam").click(); });
+  $("shotPickBtn").addEventListener("click", function () { $("shotPick").click(); });
+  $("shotCam").addEventListener("change", function (e) { loadShot(e.target.files[0]); e.target.value = ""; });
+  $("shotPick").addEventListener("change", function (e) { loadShot(e.target.files[0]); e.target.value = ""; });
+  $("mRef").addEventListener("click", function () { setMode("ref"); });
+  $("mObj").addEventListener("click", function () { setMode("obj"); });
+  $("refLen").addEventListener("input", mUpdate);
+  $("sides").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-i]");
+    if (!b) return;
+    M.sel = +b.getAttribute("data-i"); mUpdate();
+  });
+  $("mUndo").addEventListener("click", function () {
+    if (M.mode === "ref") M.ref.pop(); else { M.obj.pop(); if (M.obj.length < 3) M.closed = false; }
+    mUpdate();
+  });
+  $("mClose").addEventListener("click", function () { if (M.obj.length >= 3) { M.closed = !M.closed; mUpdate(); } });
+  $("mReset").addEventListener("click", function () { if (M.mode === "ref") M.ref = []; else { M.obj = []; M.closed = false; } mUpdate(); });
+  window.addEventListener("resize", mFit);
+
+  (function () {
+    var cv = $("mCanvas");
+    var pos = function (e) {
+      var r = cv.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), r: r };
+    };
+    cv.addEventListener("pointerdown", function (e) {
+      if (!M.img) return;
+      var q = pos(e), pts = M.mode === "ref" ? M.ref : M.obj, hit = -1, best = 30;
+      pts.forEach(function (p, i) {
+        var d = Math.hypot((p.x - q.x) * q.r.width, (p.y - q.y) * q.r.height);
+        if (d < best) { best = d; hit = i; }
+      });
+      if (hit < 0) {
+        if (M.mode === "ref" && pts.length >= 2) pts.length = 0;
+        if (M.mode === "obj" && M.closed) return;
+        pts.push({ x: q.x, y: q.y }); hit = pts.length - 1;
+      }
+      M.drag = hit;
+      cv.setPointerCapture(e.pointerId);
+      mUpdate();
+    });
+    cv.addEventListener("pointermove", function (e) {
+      if (M.drag < 0) return;
+      var q = pos(e), pts = M.mode === "ref" ? M.ref : M.obj;
+      if (pts[M.drag]) { pts[M.drag] = { x: q.x, y: q.y }; mUpdate(); }
+    });
+    var up = function () { M.drag = -1; };
+    cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  })();
+
+  var sendTo = function (id, label) {
+    return function () {
+      if (!(M.val > 0)) return;
+      $(id).value = String(Math.round(M.val));
+      if (id !== "d") state.flat = true;
+      render();
+      $("mInfo").textContent = label + " réglée à " + fmt(Math.round(M.val), 0) + " mm (côté " + (M.sel + 1) + " choisi).";
+    };
+  };
+  $("toD").addEventListener("click", sendTo("d", "Largeur de bille"));
+  $("toW").addEventListener("click", sendTo("w", "Largeur de planche"));
+  $("toE").addEventListener("click", sendTo("e", "Épaisseur de planche"));
+
+  ["d", "w", "e", "v", "k", "l", "off", "auto", "need", "avail"].forEach(function (id) {
+    $(id).addEventListener("input", render);
+    $(id).addEventListener("change", render);
+  });
+  $("swap").addEventListener("click", function () { state.flat = !state.flat; render(); });
+
+  // Permet d'ouvrir le V6 depuis le planning avec des valeurs préremplies :
+  // Plan de sciage_V6.html?w=80&e=27&l=4800&need=1200&d=400&v=18&k=0
+  (function () {
+    var q = new URLSearchParams(location.search);
+    ["d", "w", "e", "v", "k", "l", "need", "avail"].forEach(function (id) {
+      if (q.has(id)) $(id).value = q.get(id);
+    });
+    if (q.has("auto")) $("auto").checked = q.get("auto") !== "0";
+    if (q.has("flat")) state.flat = q.get("flat") !== "0";
+  })();
+
+  render();
+})();
+</script>
+
+</body></html>

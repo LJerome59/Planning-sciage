@@ -319,8 +319,19 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
 
   function isoDate(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
   function todayIso(){ return isoDate(new Date()); }
+  function makeDay(dateStr){
+    var d=new Date(dateStr+"T12:00:00");
+    if(isNaN(d.getTime())) return null;
+    var g=d.getDay();
+    return {date:isoDate(d), label:DOW[g]+" "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")};
+  }
   function dayList(){
-    var start=$("start").value || "2026-11-06", d=new Date(start+"T12:00:00"), out=[];
+    if(Array.isArray(customDays) && customDays.length){
+      var out=[];
+      customDays.forEach(function(ds){ var d=makeDay(ds); if(d) out.push(d); });
+      if(out.length) return out;
+    }
+    var start=start.value || "2026-11-06", d=new Date(start+"T12:00:00"), out=[];
     if(isNaN(d.getTime())) d=new Date("2026-11-06T12:00:00");
     while(out.length<NDAYS){
       var g=d.getDay();
@@ -332,7 +343,6 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
     }
     return out;
   }
-
   function currentDayIndex(){
     var keep=$("curday").value, days=dayList();
     for(var j=0;j<days.length;j++){ if(days[j].date===keep) return j; }
@@ -373,15 +383,17 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
   }
   var saved=load();
   var curDayWanted=null; // recalculé à chaque ouverture à partir de la date du jour
+  var customDays=null; // dates explicites importées (prioritaires sur la génération par défaut)
   hiddenCols=(saved&&saved.hiddenCols)||{};
   $("onlyday").checked=!!(saved&&saved.onlyday);
   if(saved){
     ["title","start","billeD","billeV"].forEach(function(id){ if(saved[id]!==undefined) $(id).value=saved[id]; });
+    if(Array.isArray(saved.customDays) && saved.customDays.length) customDays=saved.customDays.slice();
     rows=saved.rows.map(normalizeRow);
   } else { rows=[blankRow(true)]; }
 
   function save(){
-    try{ localStorage.setItem(KEY,JSON.stringify({title:$("title").value,start:$("start").value,billeD:$("billeD").value,billeV:$("billeV").value,curday:$("curday").value,onlyday:$("onlyday").checked,hiddenCols:hiddenCols,rows:rows})); }catch(e){}
+    try{ localStorage.setItem(KEY,JSON.stringify({title:$("title").value,start:$("start").value,billeD:$("billeD").value,billeV:$("billeV").value,curday:$("curday").value,onlyday:$("onlyday").checked,hiddenCols:hiddenCols,rows:rows,customDays:customDays})); }catch(e){}
   }
   function ensureDays(r,n){
     while(r.days.length<n) r.days.push(blankDay());
@@ -870,20 +882,59 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
   }
   function cleanText(v){ return String(v==null?"":v).replace(/^✓\s*/,"").split("≈")[0].trim(); }
 
-  function matrixToLines(matrix){
+  function fallbackYearForImport(matrix,name){
+    var m=String(name||"").match(/(20\d{2})/);
+    if(m) return Number(m[1]);
+    for(var i=0;i<Math.min((matrix||[]).length,8);i++){
+      for(var j=0;j<((matrix[i]||[]).length);j++){
+        var y=String(matrix[i][j]==null?"":matrix[i][j]).match(/\b(20\d{2})\b/);
+        if(y) return Number(y[1]);
+      }
+    }
+    var sy=String((start||{}).value||"").match(/^(20\d{2})/);
+    if(sy) return Number(sy[1]);
+    return new Date().getFullYear();
+  }
+
+  function parseDateFromHeader(raw, fallbackYear){
+    var s=String(raw==null?"":raw).trim();
+    if(!s) return null;
+    var iso=s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if(iso) return iso[1]+"-"+iso[2]+"-"+iso[3];
+    var m=s.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+    if(m){
+      var y=Number(m[3]); if(y<100) y+=2000;
+      var d=Number(m[1]), mo=Number(m[2]);
+      if(mo>=1&&mo<=12&&d>=1&&d<=31) return String(y).padStart(4,"0")+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    }
+    m=s.match(/\b(\d{1,2})[\/\-.](\d{1,2})\b(?![\/\-.]?\d)/);
+    if(m){
+      var d=Number(m[1]), mo=Number(m[2]), y=Number(fallbackYear)||new Date().getFullYear();
+      if(mo>=1&&mo<=12&&d>=1&&d<=31) return String(y).padStart(4,"0")+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    }
+    return null;
+  }
+
+  function matrixToLines(matrix, name){
     var headIdx=-1, map={}, dayCols=[];
+    var fbYear=fallbackYearForImport(matrix,name);
     for(var i=0;i<Math.min(matrix.length,8);i++){
       var m={}, found=0, dc=[], sd=false, stop=false, afterTotal=0, limitAfter=-1;
       (matrix[i]||[]).forEach(function(c,j){
         var key=headerKey(c), dow=weekdayOf(c);
+        var parsedDate=parseDateFromHeader(c,fbYear);
         if(key==="skip"){ sd=true; limitAfter=2; return; } // "S/s tot" ignoré ; on ne garde que les 2 jours suivants
-        if(dow!==null){
+        if(dow===null && parsedDate){
+          var pd=new Date(parsedDate+"T12:00:00");
+          if(!isNaN(pd.getTime())) dow=pd.getDay();
+        }
+        if(dow!==null || parsedDate){
           if(!stop){
             if(limitAfter>=0){
               if(afterTotal>=limitAfter){ stop=true; return; }
               afterTotal++;
             }
-            dc.push({j:j,dow:dow}); sd=true;
+            dc.push({j:j,dow:(dow!==null?dow:-1),date:parsedDate}); sd=true;
           }
           return;
         }
@@ -893,9 +944,45 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
       if(found>=3 && (m.w!=null||m.e!=null||m.l!=null||m.sq!=null)){ headIdx=i; map=m; dayCols=dc; break; }
     }
 
-    // Chaque colonne de jour est rattachée au bon jour du planning (par nom de jour)
+    // Récupérer les dates réelles du fichier importé (pas de dates par défaut)
+    var detectedDates=[];
+    var seenDates={};
+    var lastDateObj=null;
+    var yearBump=0;
+    dayCols.forEach(function(dc){
+      if(!dc.date) return;
+      var ds=dc.date;
+      // Gérer le passage d'année (ex: 18/12 puis 04/01 => 04/01 année suivante)
+      var m=ds.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if(m){
+        var dobj=new Date(Number(m[1])+yearBump, Number(m[2])-1, Number(m[3]), 12,0,0);
+        if(lastDateObj && dobj.getTime() < lastDateObj.getTime() - 60*24*3600*1000){
+          yearBump++;
+          dobj=new Date(Number(m[1])+yearBump, Number(m[2])-1, Number(m[3]), 12,0,0);
+        }
+        ds=isoDate(dobj);
+        dc.date=ds;
+        lastDateObj=dobj;
+      }
+      if(!seenDates[ds]){ seenDates[ds]=true; detectedDates.push(ds); }
+    });
+    if(detectedDates.length){
+      customDays = detectedDates.slice();
+      var startInput=$("start");
+      if(startInput) startInput.value=detectedDates[0];
+    }
+
+    // Chaque colonne de jour est rattachée au bon jour du planning (par date, puis par nom de jour)
     var dayMap={}, used={};
-    dayList().forEach(function(d,j){
+    var days=dayList();
+    dayCols.forEach(function(col,i){
+      if(!col.date) return;
+      for(var j=0;j<days.length;j++){
+        if(days[j].date===col.date){ dayMap[j]=col.j; used[i]=true; break; }
+      }
+    });
+    days.forEach(function(d,j){
+      if(dayMap[j]!=null) return;
       var dow=new Date(d.date+"T12:00:00").getDay();
       for(var i=0;i<dayCols.length;i++){
         if(used[i]) continue;
@@ -932,15 +1019,16 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
       });
       meta.push(info);
     }
-    return {lines:lines,meta:meta};
+    return {lines:lines,meta:meta,importedDates:detectedDates};
   }
 
   function acceptMatrix(matrix,name){
-    var parsed=matrixToLines(matrix);
+    var parsed=matrixToLines(matrix,name);
     if(!parsed.lines.length){ setImportStatus("Aucune ligne exploitable trouvée dans « "+name+" ». Vérifiez le fichier.",true); return; }
     importMeta=parsed.meta;
     $("importText").value=parsed.lines.join("\n");
-    setImportStatus(parsed.lines.length+" ligne(s) lue(s) depuis « "+name+" ». Couleurs et jours conservés. Vérifiez/corrigez puis cliquez sur « Ajouter les lignes au planning ».");
+    var dmsg = (parsed.importedDates && parsed.importedDates.length) ? " Dates détectées : "+parsed.importedDates.join(", ")+"." : "";
+    setImportStatus(parsed.lines.length+" ligne(s) lue(s) depuis « "+name+" »."+dmsg+" Couleurs et jours conservés. Vérifiez/corrigez puis cliquez sur « Ajouter les lignes au planning ».");
   }
 
   function loadXlsx(cb){
@@ -1060,6 +1148,8 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
     var lines=txt.split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);
     if(!lines.length){ setImportStatus("Aucune ligne à importer.",true); return; }
     var added=0;
+    var ndays = dayList().length;
+    rows.forEach(function(r){ ensureDays(r, ndays); });
     lines.forEach(function(line,idx){
       var parts=line.indexOf("\t")>=0 ? line.split("\t") : (line.indexOf(";")>=0 ? line.split(";") : (line.indexOf("|")>=0 ? line.split("|") : null));
       var r=null;
@@ -1099,7 +1189,8 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
     });
     if(added){
       build(); update();
-      setImportStatus(added+" ligne(s) ajoutée(s) avec leurs couleurs et leurs jours. Vérifiez le tableau.");
+      var dates = (customDays&&customDays.length) ? " ("+customDays.map(function(d){var p=d.split("-"); return p[2]+"/"+p[1]+"/"+p[0];}).join(", ")+")" : "";
+      setImportStatus(added+" ligne(s) ajoutée(s) avec leurs couleurs et leurs jours"+dates+". Vérifiez le tableau.");
     } else {
       setImportStatus("Aucune ligne reconnue. Format attendu : épaisseur  largeur  longueur  CE  séchoir  puis les jours.",true);
     }
@@ -1115,6 +1206,7 @@ table.dragmode td.day.dragready .readval::before{content:"⠿";margin-right:6px;
     $("billeV").value="18";
     $("onlyday").checked=false;
     curDayWanted=null;
+    customDays=null;
     if(dragMode){
       dragMode=false;
       $("dragmode").classList.remove("on");
